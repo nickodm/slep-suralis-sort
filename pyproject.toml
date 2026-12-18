@@ -1,0 +1,20 @@
+[project]
+name = "suralis-sort"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Nicolás Miranda Colivoro", email = "nicolas.miranda@slepllanquihue.cl" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pypdf>=7.4.1",
+    "typing-extensions>=4.16.0",
+]
+
+[project.scripts]
+suralis-sort = "suralis_sort:main"
+
+[build-system]
+requires = ["uv_build>=0.13.16,<0.14.0"]
+build-backend = "uv_build"
