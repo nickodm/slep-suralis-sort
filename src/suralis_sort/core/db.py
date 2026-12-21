@@ -35,21 +35,20 @@ class Database:
         self._conn.executescript(dml)
 
     def add_receipt(self, receipt: SuralisReceipt) -> bool:
-        id = receipt.client_number
+        client_number = receipt.client_number
 
         cursor = self._conn.execute(
-            "SELECT c.unit_id FROM client_numbers c WHERE c.id = ?", [id]
+            "SELECT c.unit_id FROM client_numbers c WHERE c.id = ?", [client_number]
         )
 
         try:
-            unit_id: int = int(cursor.fetchone())
+            unit_id: int = int(cursor.fetchone()[0])
         except TypeError:
             raise UnitNotFoundError()
 
         actual_read = receipt.actual_read.isoformat()
         previous_read = receipt.previous_read.isoformat()
         used = receipt.used
-        client_number = receipt.client_number
         meter_number = receipt.meter_number
         total_amount = receipt.total_account
 
@@ -65,7 +64,7 @@ class Database:
             total_account
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             [
-                id,
+                receipt.receipt_number,
                 unit_id,
                 actual_read,
                 previous_read,
