@@ -1,10 +1,10 @@
 import datetime as dt
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 import pypdf
-from typing_extensions import Self
+
+from suralis_sort.core.models import SuralisReceipt
 
 PATTERN_ActualRead = re.compile(r"LECTURA ACTUAL (\d{2})\-(\w+)\-(\d{4}) (\d+) m3")
 PATTERN_PreviousRead = re.compile(r"LECTURA ANTERIOR (\d{2})-(\w+)-(\d{4}) (\d+) m3")
@@ -37,28 +37,6 @@ def extract_date(match: re.Match[str]) -> dt.datetime | None:
     raw_year = int(match.group(3))
 
     return dt.datetime(raw_year, month_num, raw_day)
-
-
-@dataclass
-class SuralisReceipt:
-    actual_read: dt.datetime
-    previous_read: dt.datetime
-    used: float
-    client_number: str
-    receipt_number: str
-    meter_number: str
-    total_account: int
-
-    def as_dict(self) -> dict:
-        return {
-            "used": self.used,
-            "client_number": self.client_number,
-            "actual_read": self.actual_read,
-            "previous_read": self.previous_read,
-            "receipt_number": self.receipt_number,
-            "measurer_number": self.meter_number,
-            "total_account": self.total_account,
-        }
 
 
 def read_text(text: str) -> SuralisReceipt | None:

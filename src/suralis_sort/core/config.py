@@ -14,6 +14,7 @@ class Config:
     _instance: Self | None = None
 
     saves_dir: Path = pdirs.user_state_path / "saves"
+    db_path: Path = pdirs.user_state_path / "database.sqlite3"
 
     def __new__(cls) -> Self:
         if cls._instance:
@@ -33,12 +34,22 @@ class Config:
 
         doc.add("receipts", table_receipts)
 
+        table_db = tkit.table()
+
+        table_db.add(tkit.comment("Ruta en donde se guarda la base de datos."))
+        table_db.add("path", str(self.db_path))
+
+        doc.add("database", table_db)
+
         return doc
 
     def read_toml(self, doc: tkit.TOMLDocument) -> None:
         table_receipts = doc.get("receipts", {})
+        table_db = doc.get("database", {})
 
         self.saves_dir = Path(table_receipts.get("saves_dir", self.saves_dir))
+
+        self.db_path = Path(table_db.get("path", self.db_path))
 
     def write(self, output: Path | None = None) -> Path:
         if output is None:
