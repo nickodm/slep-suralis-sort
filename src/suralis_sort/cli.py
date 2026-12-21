@@ -4,7 +4,7 @@ from pathlib import Path
 from rich.console import Console
 
 from suralis_sort.core.config import config_file_path, get_config
-from suralis_sort.core.parser import SuralisReceipt
+from suralis_sort.core.parser import SuralisReceipt, read_pdf
 
 console = Console()
 print = console.print
@@ -63,7 +63,7 @@ def main() -> int:
                 eprint("Ruta inválida.")
                 return 1
 
-            receipt = SuralisReceipt.read_pdf(source)
+            receipt = read_pdf(source)
 
             if raw_dict:
                 print(receipt.as_dict())
@@ -71,7 +71,7 @@ def main() -> int:
 
             print(f"N° de Factura  : {receipt.receipt_number}")
             print(f"N° cliente     : {receipt.client_number}")
-            print(f"N° medidor     : {receipt.measurer_number}")
+            print(f"N° medidor     : {receipt.meter_number}")
 
             if receipt.previous_read is not None:
                 print(f"Lectura previa : {receipt.previous_read.strftime('%d-%m-%Y')}")

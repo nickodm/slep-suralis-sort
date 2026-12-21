@@ -1,5 +1,6 @@
 import datetime as dt
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import pypdf
@@ -38,68 +39,15 @@ def extract_date(match: re.Match[str]) -> dt.datetime | None:
     return dt.datetime(raw_year, month_num, raw_day)
 
 
+@dataclass
 class SuralisReceipt:
-    def __init__(self) -> None:
-        self.actual_read: dt.datetime | None = None
-        self.previous_read: dt.datetime | None = None
-        self.used: float | None = None
-        self.client_number: str | None = None
-        self.receipt_number: str | None = None
-        self.measurer_number: str | None = None
-        self.total_account: int | None = None
-
-    @classmethod
-    def read_text(cls, text: str) -> Self:
-        self = cls.__new__(cls)
-        self.__init__()
-
-        res_actual_read = PATTERN_ActualRead.search(text)
-
-        if res_actual_read:
-            self.actual_read = extract_date(res_actual_read)
-
-        res_previous_read = PATTERN_PreviousRead.search(text)
-
-        if res_previous_read:
-            self.previous_read = extract_date(res_previous_read)
-
-        res_used = PATTERN_UsedM3.search(text)
-
-        if res_used:
-            raw: str = res_used.group(1)
-            raw = raw.replace(",", ".")
-            self.used = float(raw)
-
-        res_client_number = PATTERN_ClientNumber.search(text)
-
-        if res_client_number:
-            self.client_number = res_client_number.group(1)
-
-        res_receipt_number = PATTERN_ReceiptNumber.search(text)
-
-        if res_receipt_number:
-            self.receipt_number = res_receipt_number.group(1)
-
-        res_measurer_number = PATTERN_MeasurerNumber.search(text)
-
-        if res_measurer_number:
-            self.measurer_number = res_measurer_number.group(1)
-
-        res_total_account = PATTERN_TotalAccount.search(text)
-
-        if res_total_account:
-            raw = res_total_account.group(1)
-            raw = raw.replace(".", "")
-            self.total_account = int(raw)
-
-        return self
-
-    @classmethod
-    def read_pdf(cls, source: Path, page_index: int = 0) -> Self:
-        with pypdf.PdfReader(source) as pdf:
-            page = pdf.get_page(page_index)
-            text = page.extract_text()
-            return cls.read_text(text)
+    actual_read: dt.datetime
+    previous_read: dt.datetime
+    used: float
+    client_number: str
+    receipt_number: str
+    meter_number: str
+    total_account: int
 
     def as_dict(self) -> dict:
         return {
@@ -108,6 +56,65 @@ class SuralisReceipt:
             "actual_read": self.actual_read,
             "previous_read": self.previous_read,
             "receipt_number": self.receipt_number,
-            "measurer_number": self.measurer_number,
+            "measurer_number": self.meter_number,
             "total_account": self.total_account,
         }
+
+
+def read_text(text: str) -> SuralisReceipt | None:
+    res_actual_read = PATTERN_ActualRead.search(text)
+    res_previous_read = PATTERN_PreviousRead.search(text)
+    res_used = PATTERN_UsedM3.search(text)
+    res_client_number = PATTERN_ClientNumber.search(text)
+    res_receipt_number = PATTERN_ReceiptNumber.search(text)
+    res_measurer_number = PATTERN_MeasurerNumber.search(text)
+    res_total_account = PATTERN_TotalAccount.search(text)
+
+    results = (
+        res_actual_read,
+        res_previous_read,
+        res_used,
+        res_client_number,
+        res_receipt_number,
+        res_measurer_number,
+        res_total_account,
+    )
+
+    for result in results:
+        if result is None:
+            return None
+
+    actual_read = extract_date(res_actual_read)
+    previous_read = extract_date(res_previous_read)
+
+    raw: str = res_used.group(1)
+    raw = raw.replace(",", ".")
+    used = float(raw)
+
+    client_number = res_client_number.group(1)
+
+    receipt_number = res_receipt_number.group(1)
+
+    meter_number = res_measurer_number.group(1)
+
+    raw = res_total_account.group(1)
+    raw = raw.replace(".", "")
+    total_account = int(raw)
+
+    return SuralisReceipt(
+        actual_read,
+        previous_read,
+        used,
+        client_number,
+        receipt_number,
+        meter_number,
+        total_account,
+    )
+
+
+def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt | None:
+    with pypdf.PdfReader(source) as pdf:
+        page = pdf.get_page(page_index)
+        text = page.extract_text()
+
+    return read_text(text)
