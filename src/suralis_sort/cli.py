@@ -3,6 +3,7 @@ from pathlib import Path
 
 from rich.console import Console
 
+from suralis_sort.core.config import config_file_path, get_config
 from suralis_sort.core.parser import SuralisReceipt
 
 console = Console()
@@ -36,11 +37,20 @@ def get_argparser() -> ArgumentParser:
 
     p_sort = subp.add_parser("sort", help="Ordena y organiza facturas")
 
+    p_config = subp.add_parser("config", help="Configuración del programa")
+
+    p_config.add_argument(
+        "--get-path",
+        help="Muestra la ruta del archivo de configuración.",
+        action="store_true",
+    )
+
     return parser
 
 
 def main() -> int:
     parsed_args = get_argparser().parse_args()
+    config = get_config()
 
     match parsed_args.cmd:
         case "read":
@@ -73,6 +83,16 @@ def main() -> int:
             print(f"Total a pagar  : {receipt.total_account}")
 
             return 0
+
+        case "config":
+            get_path = parsed_args.get_path
+
+            if get_path:
+                print(config_file_path)
+                return 0
+
+            eprint("Comando no implementado aún.")
+            return 1
 
         case other:
             eprint(f"Unrecognized command: {other}")
