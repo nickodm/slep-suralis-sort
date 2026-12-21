@@ -1,5 +1,5 @@
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 
 @dataclass
@@ -20,12 +20,4 @@ class SuralisReceipt:
     total_account: int
 
     def as_dict(self) -> dict:
-        return {
-            "used": self.used,
-            "client_number": self.client_number,
-            "actual_read": self.actual_read,
-            "previous_read": self.previous_read,
-            "receipt_number": self.receipt_number,
-            "measurer_number": self.meter_number,
-            "total_account": self.total_account,
-        }
+        return asdict(self)

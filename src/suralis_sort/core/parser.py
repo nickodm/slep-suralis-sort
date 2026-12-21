@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pypdf
 
+from suralis_sort.core.errors import InvalidReceiptError
 from suralis_sort.core.models import SuralisReceipt
 
 PATTERN_ActualRead = re.compile(r"LECTURA ACTUAL (\d{2})\-(\w+)\-(\d{4}) (\d+) m3")
@@ -90,9 +91,14 @@ def read_text(text: str) -> SuralisReceipt | None:
     )
 
 
-def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt | None:
+def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt:
     with pypdf.PdfReader(source) as pdf:
         page = pdf.get_page(page_index)
         text = page.extract_text()
 
-    return read_text(text)
+    result = read_text(text)
+
+    if result is None:
+        raise InvalidReceiptError(source)
+
+    return result

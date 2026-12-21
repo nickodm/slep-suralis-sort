@@ -100,13 +100,8 @@ def main() -> int:
             print(f"N° de Factura  : {receipt.receipt_number}")
             print(f"N° cliente     : {receipt.client_number}")
             print(f"N° medidor     : {receipt.meter_number}")
-
-            if receipt.previous_read is not None:
-                print(f"Lectura previa : {receipt.previous_read.strftime('%d-%m-%Y')}")
-
-            if receipt.actual_read is not None:
-                print(f"Lectura actual : {receipt.actual_read.strftime('%d-%m-%Y')}")
-
+            print(f"Lectura previa : {receipt.previous_read.strftime('%d-%m-%Y')}")
+            print(f"Lectura actual : {receipt.actual_read.strftime('%d-%m-%Y')}")
             print(f"Consumo        : {receipt.used} m3")
             print(f"Total a pagar  : {receipt.total_account}")
 
