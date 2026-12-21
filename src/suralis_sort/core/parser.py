@@ -102,3 +102,17 @@ def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt:
         raise InvalidReceiptError(source)
 
     return result
+
+
+def read_pdf_all(source: Path) -> list[SuralisReceipt]:
+    buffer = []
+
+    with pypdf.PdfReader(source) as pdf:
+        for page in pdf.pages:
+            text = page.extract_text()
+            result = read_text(text)
+
+            if result is not None:
+                buffer.append(result)
+
+    return buffer

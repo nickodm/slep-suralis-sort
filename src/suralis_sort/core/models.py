@@ -21,3 +21,14 @@ class SuralisReceipt:
 
     def as_dict(self) -> dict:
         return asdict(self)
+
+    def as_text(self) -> str:
+        buffer = ""
+        buffer += f"N° de Factura  : {self.receipt_number}\n"
+        buffer += f"N° cliente     : {self.client_number}\n"
+        buffer += f"N° medidor     : {self.meter_number}\n"
+        buffer += f"Lectura previa : {self.previous_read.strftime('%d-%m-%Y')}\n"
+        buffer += f"Lectura actual : {self.actual_read.strftime('%d-%m-%Y')}\n"
+        buffer += f"Consumo        : {self.used} m3\n"
+        buffer += f"Total a pagar  : {self.total_account}\n"
+        return buffer

@@ -1,3 +1,4 @@
+import sqlite3
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -6,8 +7,8 @@ from rich.table import Table
 
 from suralis_sort.core.config import config_file_path
 from suralis_sort.core.db import get_db
-from suralis_sort.core.errors import SuralisSortError
-from suralis_sort.core.parser import read_pdf
+from suralis_sort.core.errors import SuralisSortError, UnitNotFoundError
+from suralis_sort.core.parser import read_pdf, read_pdf_all
 
 console = Console()
 print = console.print
@@ -30,13 +31,23 @@ def get_argparser() -> ArgumentParser:
     p_gui = subp.add_parser("gui", help="Abre la interfaz gráfica del programa")
     p_add = subp.add_parser("add", help="Agrega una boleta a la base de datos")
 
-    p_add.add_argument("--pdf", help="Ruta del archivo PDF", type=Path)
+    add_source = p_add.add_mutually_exclusive_group(required=True)
+    add_source.add_argument("--pdf", help="Ruta del archivo PDF", type=Path)
+    add_source.add_argument(
+        "--many", help="Carga varias facturas desde un solo PDF", type=Path
+    )
 
     p_read = subp.add_parser("read", help="Lee una factura e imprime sus datos")
 
     p_read.add_argument(
         "--raw-dict",
         help="Imprime los datos leídos como un diccionario crudo de Python",
+        action="store_true",
+    )
+
+    p_read.add_argument(
+        "--many",
+        help="Carga varias facturas desde un solo PDF",
         action="store_true",
     )
 
@@ -67,23 +78,36 @@ def main() -> int:
 
     match parsed_args.cmd:
         case "add":
-            pdf_path = parsed_args.pdf
-            receipt = read_pdf(pdf_path)
+            if parsed_args.many:
+                receipts = read_pdf_all(parsed_args.many)
+            else:
+                receipts = [read_pdf(parsed_args.pdf)]
 
-            if receipt is None:
-                eprint("El archivo PDF no es una boleta suralis válida.")
+            if not receipts:
+                eprint("El archivo PDF no contiene boletas suralis válidas.")
                 return 1
 
+            added = 0
+
             with get_db() as db:
-                db.add_receipt(receipt)
+                for receipt in receipts:
+                    try:
+                        db.add_receipt(receipt)
+                    except UnitNotFoundError as e:
+                        eprint(f"Boleta {receipt.receipt_number}: {e}")
+                    except sqlite3.IntegrityError:
+                        eprint(f"Boleta {receipt.receipt_number}: ya está registrada.")
+                    else:
+                        added += 1
 
-            print("Boleta agregada con éxito.")
+            print(f"Boletas agregadas: {added} de {len(receipts)}")
 
-            return 0
+            return 0 if added == len(receipts) else 1
 
         case "read":
             source = parsed_args.source
             raw_dict = parsed_args.raw_dict
+            many = parsed_args.many
 
             try:
                 source: Path = Path(source)
@@ -91,19 +115,17 @@ def main() -> int:
                 eprint("Ruta inválida.")
                 return 1
 
-            receipt = read_pdf(source)
+            if many:
+                receipts = read_pdf_all(source)
+            else:
+                receipts = [read_pdf(source)]
 
-            if raw_dict:
-                print(receipt.as_dict())
-                return 0
-
-            print(f"N° de Factura  : {receipt.receipt_number}")
-            print(f"N° cliente     : {receipt.client_number}")
-            print(f"N° medidor     : {receipt.meter_number}")
-            print(f"Lectura previa : {receipt.previous_read.strftime('%d-%m-%Y')}")
-            print(f"Lectura actual : {receipt.actual_read.strftime('%d-%m-%Y')}")
-            print(f"Consumo        : {receipt.used} m3")
-            print(f"Total a pagar  : {receipt.total_account}")
+            for i, receipt in enumerate(receipts, 1):
+                print(f"==[{i:>2}]=====================")
+                if raw_dict:
+                    print(receipt.as_dict())
+                else:
+                    print(receipt.as_text())
 
             return 0
 
