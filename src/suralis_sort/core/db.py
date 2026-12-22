@@ -200,6 +200,11 @@ class Database:
 
         return buffer
 
+    def delete_all_receipts(self) -> int:
+        self._conn.execute("DELETE FROM receipts")
+        cursor = self._conn.execute("SELECT changes()")
+        return int(cursor.fetchone()[0])
+
     def __enter__(self) -> Self:
         self._conn.__enter__()
         return self

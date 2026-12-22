@@ -1,5 +1,6 @@
 """This module manages the saves directory."""
 
+import os
 from pathlib import Path
 
 from suralis_sort.core.config import get_config
@@ -28,3 +29,18 @@ def save_receipt(receipt: SuralisReceipt, unit: Unit) -> Path:
 def receipt_has_file(receipt: SuralisReceipt, unit: Unit) -> bool:
     """Check whether the receipt has a PDF file in saves."""
     return _get_receipt_dest(receipt, unit).exists()
+
+
+def clear() -> int:
+    saves_dir = get_config().saves_dir
+
+    if not saves_dir.exists():
+        return 0
+
+    counter = 0
+    for root, dirs, files in os.walk(saves_dir):
+        for file in files:
+            os.remove(os.path.join(root, file))
+            counter += 1
+
+    return counter

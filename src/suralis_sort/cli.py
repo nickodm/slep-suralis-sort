@@ -2,8 +2,10 @@ from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
 from rich.console import Console
+from rich.prompt import Prompt
 from rich.table import Table
 
+from suralis_sort.core import saves
 from suralis_sort.core.config import config_file_path
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
@@ -12,7 +14,6 @@ from suralis_sort.core.errors import (
     UnitNotFoundError,
 )
 from suralis_sort.core.parser import read_pdf_all
-from suralis_sort.core.saves import save_receipt
 
 console = Console()
 print = console.print
@@ -78,6 +79,12 @@ def get_argparser() -> ArgumentParser:
         type=int_or_str,
     )
 
+    p_receipt_drop = subp_receipt.add_parser(
+        "drop",
+        help="Elimina TODAS las facturas de la base de datos.",
+        description="Elimina TODAS las facturas de la base de datos. NO SE PUEDE DESHACER!",
+    )
+
     #########
     # UNITS
     #########
@@ -124,7 +131,7 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                         eprint(e)
                         continue
 
-                    save_receipt(receipt, unit)
+                    saves.save_receipt(receipt, unit)
 
                     print(f"Boleta N°{receipt.receipt_number} de {unit.name} guardada.")
 
@@ -188,6 +195,30 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                 print(table)
                 print(f"=== Total de facturas registradas: {len(receipts)}")
+
+            return 0
+
+        case "drop":
+            prompt = Prompt()
+            confirm: bool = (
+                prompt.ask(
+                    "¿Estás seguro/a de que quieres ELIMINAR TODAS LAS FACTURAS?",
+                    choices=["y", "n"],
+                )
+                == "y"
+            )
+
+            if not confirm:
+                print("No se han aplicado cambios.")
+                return 0
+
+            with get_db() as db:
+                row_count = db.delete_all_receipts()
+                file_count = saves.clear()
+
+            print(
+                f"Se han eliminado {row_count} facturas de la base de datos, y {file_count} de los PDF guardados."
+            )
 
             return 0
 
