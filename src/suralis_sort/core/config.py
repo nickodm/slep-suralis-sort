@@ -11,16 +11,8 @@ config_file_path = pdirs.user_config_path / "config.toml"
 
 @dataclass
 class Config:
-    _instance: Self | None = None
-
     saves_dir: Path = pdirs.user_state_path / "saves"
     db_path: Path = pdirs.user_state_path / "database.sqlite3"
-
-    def __new__(cls) -> Self:
-        if cls._instance:
-            return cls._instance
-        else:
-            return super().__new__(cls)
 
     def as_toml(self) -> tkit.TOMLDocument:
         doc = tkit.TOMLDocument()
@@ -70,12 +62,16 @@ class Config:
         self.read_toml(doc)
 
 
-def get_config() -> Config:
+def get_config(read: bool = True) -> Config:
+    if not hasattr(get_config, "__conf"):
+        get_config.__conf = None
+    elif not read:
+        return get_config.__conf
+
     conf = Config()
 
-    if config_file_path.exists():
+    if read and config_file_path.exists():
         conf.read()
-    else:
-        conf.write()
 
+    get_config.__conf = conf
     return conf

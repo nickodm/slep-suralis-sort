@@ -6,7 +6,7 @@ from rich.prompt import Prompt
 from rich.table import Table
 
 from suralis_sort.core import saves
-from suralis_sort.core.config import config_file_path
+from suralis_sort.core.config import config_file_path, get_config
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
     RepeatedReceiptError,
@@ -94,11 +94,24 @@ def get_argparser() -> ArgumentParser:
     p_units_list = subp_units.add_parser("list", help="Muestra todas las unidades")
 
     p_config = subp.add_parser("config", help="Configuración del programa")
+    subp_config = p_config.add_subparsers(dest="subcmd")
 
-    p_config.add_argument(
-        "--get-path",
-        help="Muestra la ruta del archivo de configuración.",
-        action="store_true",
+    subp_config.add_parser(
+        "write-defaults",
+        help="Escribe el archivo de ajustes con los valores predeterminados",
+        description="Escribe el archivo de ajustes con los valores predeterminados",
+    )
+
+    subp_config.add_parser(
+        "get-path",
+        help="Muestra la ruta absoluta del archivo de configuración.",
+        description="Muestra la ruta absoluta del archivo de configuración.",
+    )
+
+    subp_config.add_parser(
+        "drop",
+        help="Elimina el archivo de configuración",
+        description="Elimina el archivo de configuración",
     )
 
     return parser
@@ -252,6 +265,27 @@ def cmd_units(argparser: ArgumentParser, parsed_args: Namespace) -> int:
             return 1
     return 0
 
+def cmd_config(argparser: ArgumentParser, parsed_args: Namespace) -> int:
+    match parsed_args.subcmd:
+        case "write-defaults":
+            conf = get_config(read=False)
+            conf.write()
+            print("Se ha escrito el archivo de configuración predeterminado.")
+            return 0
+
+        case "get-path":
+            print(config_file_path)
+            return 0
+
+        case "drop":
+            config_file_path.unlink(missing_ok=True)
+            print("Se ha eliminado el archivo de configuración.")
+            return 0
+
+        case _:
+            argparser.print_help()
+            return 1
+
 
 def main() -> int:
     argparser = get_argparser()
@@ -265,14 +299,7 @@ def main() -> int:
             return cmd_units(argparser, parsed_args)
 
         case "config":
-            get_path = parsed_args.get_path
-
-            if get_path:
-                print(config_file_path)
-                return 0
-
-            eprint("Comando no implementado aún.")
-            return 1
+            return cmd_config(argparser, parsed_args)
 
         case _:
             argparser.print_help()
