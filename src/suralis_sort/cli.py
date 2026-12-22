@@ -1,5 +1,5 @@
 import sqlite3
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
 from rich.console import Console
@@ -29,27 +29,43 @@ def get_argparser() -> ArgumentParser:
     subp = parser.add_subparsers(dest="cmd")
 
     p_gui = subp.add_parser("gui", help="Abre la interfaz gráfica del programa")
-    p_add = subp.add_parser("add", help="Agrega una boleta a la base de datos")
 
-    p_add.add_argument(
+    ############
+    # RECEIPTS
+    ############
+
+    p_receipt = subp.add_parser("receipt", help="Gestiona facturas de agua")
+
+    subp_receipt = p_receipt.add_subparsers(dest="subcmd")
+
+    p_receipt_add = subp_receipt.add_parser(
+        "add", help="Agrega una boleta a la base de datos"
+    )
+
+    p_receipt_add.add_argument(
         "--pdf", help="Ruta del archivo PDF con la o las facturas", type=Path
     )
 
-    p_read = subp.add_parser("read", help="Lee una factura e imprime sus datos")
+    p_receipt_read = subp_receipt.add_parser(
+        "read", help="Lee una factura e imprime sus datos"
+    )
 
-    p_read.add_argument(
+    p_receipt_read.add_argument(
         "--raw-dict",
         help="Imprime los datos leídos como un diccionario crudo de Python",
         action="store_true",
     )
+    p_receipt_read.add_argument("source", help="Archivo PDF de la factura")
 
-    p_units = subp.add_parser("units", help="Gestiona las unidades")
+    #########
+    # UNITS
+    #########
+
+    p_units = subp.add_parser("unit", help="Gestiona las unidades")
 
     subp_units = p_units.add_subparsers(dest="subcmd")
 
     p_units_list = subp_units.add_parser("list", help="Muestra todas las unidades")
-
-    p_read.add_argument("source", help="Archivo PDF de la factura")
 
     p_sort = subp.add_parser("sort", help="Ordena y organiza facturas")
 
@@ -63,12 +79,8 @@ def get_argparser() -> ArgumentParser:
 
     return parser
 
-
-def main() -> int:
-    argparser = get_argparser()
-    parsed_args = argparser.parse_args()
-
-    match parsed_args.cmd:
+def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
+    match parsed_args.subcmd:
         case "add":
             receipts = read_pdf_all(parsed_args.pdf)
 
@@ -120,29 +132,49 @@ def main() -> int:
 
             return 0
 
-        case "units":
-            match parsed_args.subcmd:
-                case "list":
-                    with get_db() as db:
-                        units = db.get_units()
+        case _:
+            argparser.print_help()
+            return 1
 
-                    table = Table()
+    return 0
 
-                    table.add_column("ID")
-                    table.add_column("Nombre")
-                    table.add_column("Dirección")
 
-                    for unit in units:
-                        table.add_row(str(unit.id), unit.name, unit.address)
+def cmd_units(argparser: ArgumentParser, parsed_args: Namespace) -> int:
+    match parsed_args.subcmd:
+        case "list":
+            with get_db() as db:
+                units = db.get_units()
 
-                    print(table)
-                    print(f"=== Total unidades: {len(units)}")
+            table = Table()
 
-                    return 0
+            table.add_column("ID")
+            table.add_column("Nombre")
+            table.add_column("Dirección")
 
-                case _:
-                    argparser.print_help()
-                    return 1
+            for unit in units:
+                table.add_row(str(unit.id), unit.name, unit.address)
+
+            print(table)
+            print(f"=== Total unidades: {len(units)}")
+
+            return 0
+
+        case _:
+            argparser.print_help()
+            return 1
+    return 0
+
+
+def main() -> int:
+    argparser = get_argparser()
+    parsed_args = argparser.parse_args()
+
+    match parsed_args.cmd:
+        case "receipt":
+            return cmd_receipts(argparser, parsed_args)
+
+        case "unit":
+            return cmd_units(argparser, parsed_args)
 
         case "config":
             get_path = parsed_args.get_path
