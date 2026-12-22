@@ -1,12 +1,23 @@
 import datetime as dt
 from dataclasses import asdict, dataclass
 
+from typing_extensions import Any
+
 
 @dataclass
 class Unit:
     id: int
     name: str
     address: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def as_text(self) -> str:
+        return f"""\
+ID        : {self.id}
+Nombre    : {self.name}
+Dirección : {self.address}"""
 
 
 @dataclass

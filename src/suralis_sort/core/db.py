@@ -86,6 +86,23 @@ class Database:
 
         return buffer
 
+    def get_receipt_unit(self, receipt: SuralisReceipt) -> Unit | None:
+        cursor = self._conn.execute(
+            """
+            SELECT u.id, u.name, u.address FROM units u
+            INNER JOIN client_numbers c ON c.unit_id = u.id
+            WHERE c.id = ?""",
+            (receipt.client_number,),
+        )
+
+        result: tuple[int, str, str] | None = cursor.fetchone()
+
+        if result is None:
+            return None
+
+        unit = Unit(id=result[0], name=result[1], address=result[2])
+        return unit
+
     def __enter__(self) -> Self:
         self._conn.__enter__()
         return self

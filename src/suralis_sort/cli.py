@@ -120,12 +120,18 @@ def main() -> int:
             else:
                 receipts = [read_pdf(source)]
 
+            db = get_db()
             for i, receipt in enumerate(receipts, 1):
+                unit = db.get_receipt_unit(receipt)
+
                 print(f"==[{i:>2}]=====================")
                 if raw_dict:
                     print(receipt.as_dict())
                 else:
                     print(receipt.as_text())
+
+                    if unit is not None:
+                        print(f'Esta boleta pertenece a la unidad "{unit.name}".')
 
             return 0
 
