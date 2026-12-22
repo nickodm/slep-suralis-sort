@@ -6,7 +6,11 @@ from typing_extensions import Self
 
 from suralis_sort import data
 from suralis_sort.core.config import get_config
-from suralis_sort.core.errors import RepeatedReceiptError, UnitNotFoundError
+from suralis_sort.core.errors import (
+    ReceiptOutOfRangeError,
+    RepeatedReceiptError,
+    UnitNotFoundError,
+)
 from suralis_sort.core.models import Unit
 from suralis_sort.core.parser import SuralisReceipt
 
@@ -42,6 +46,11 @@ class Database:
             RepeatedReceptError: When the receipt already exists in the
                 database.
         """
+        conf = get_config()
+
+        if conf.initial_date is not None and receipt.actual_read < conf.initial_date:
+            raise ReceiptOutOfRangeError(receipt)
+
         client_number = receipt.client_number
 
         cursor = self._conn.execute(

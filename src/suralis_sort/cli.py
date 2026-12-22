@@ -9,6 +9,7 @@ from suralis_sort.core import saves
 from suralis_sort.core.config import config_file_path, get_config
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
+    ConfigError,
     RepeatedReceiptError,
     SuralisSortError,
     UnitNotFoundError,
@@ -137,8 +138,8 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                             raise UnitNotFoundError
                     except UnitNotFoundError as e:
                         eprint(f"Boleta {receipt.receipt_number}: {e}")
-                        return 1
-                    except RepeatedReceiptError as e:
+                        continue
+                    except SuralisSortError as e:
                         eprint(e)
                         continue
 
@@ -311,6 +312,9 @@ def main() -> int:
 def run() -> int:
     try:
         return main()
+    except ConfigError as e:
+        eprint(f"Error en el archivo de configuración: {e}")
+        return 1
     except SuralisSortError as e:
         eprint(f"Error: {e}")
         return 1

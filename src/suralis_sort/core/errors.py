@@ -21,3 +21,16 @@ class RepeatedReceiptError(SuralisSortError):
     def __init__(self, receipt: SuralisReceipt) -> None:
         id = receipt.receipt_number
         super().__init__(f"La factura N°{id} ya está registrada en la base de datos.")
+
+class ReceiptOutOfRangeError(SuralisSortError):
+    def __init__(self, receipt: SuralisReceipt) -> None:
+        id = receipt.receipt_number
+        super().__init__(f"La factura N°{id} está fuera del intervalo de registro.")
+
+
+#################
+# CONFIG ERRORS
+################
+
+
+class ConfigError(SuralisSortError): ...
