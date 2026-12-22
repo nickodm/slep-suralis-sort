@@ -8,7 +8,7 @@ from rich.table import Table
 from suralis_sort.core.config import config_file_path
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import SuralisSortError, UnitNotFoundError
-from suralis_sort.core.parser import read_pdf, read_pdf_all
+from suralis_sort.core.parser import read_pdf_all
 
 console = Console()
 print = console.print
@@ -31,10 +31,8 @@ def get_argparser() -> ArgumentParser:
     p_gui = subp.add_parser("gui", help="Abre la interfaz gráfica del programa")
     p_add = subp.add_parser("add", help="Agrega una boleta a la base de datos")
 
-    add_source = p_add.add_mutually_exclusive_group(required=True)
-    add_source.add_argument("--pdf", help="Ruta del archivo PDF", type=Path)
-    add_source.add_argument(
-        "--many", help="Carga varias facturas desde un solo PDF", type=Path
+    p_add.add_argument(
+        "--pdf", help="Ruta del archivo PDF con la o las facturas", type=Path
     )
 
     p_read = subp.add_parser("read", help="Lee una factura e imprime sus datos")
@@ -42,12 +40,6 @@ def get_argparser() -> ArgumentParser:
     p_read.add_argument(
         "--raw-dict",
         help="Imprime los datos leídos como un diccionario crudo de Python",
-        action="store_true",
-    )
-
-    p_read.add_argument(
-        "--many",
-        help="Carga varias facturas desde un solo PDF",
         action="store_true",
     )
 
@@ -78,10 +70,7 @@ def main() -> int:
 
     match parsed_args.cmd:
         case "add":
-            if parsed_args.many:
-                receipts = read_pdf_all(parsed_args.many)
-            else:
-                receipts = [read_pdf(parsed_args.pdf)]
+            receipts = read_pdf_all(parsed_args.pdf)
 
             if not receipts:
                 eprint("El archivo PDF no contiene boletas suralis válidas.")
@@ -107,7 +96,6 @@ def main() -> int:
         case "read":
             source = parsed_args.source
             raw_dict = parsed_args.raw_dict
-            many = parsed_args.many
 
             try:
                 source: Path = Path(source)
@@ -115,10 +103,7 @@ def main() -> int:
                 eprint("Ruta inválida.")
                 return 1
 
-            if many:
-                receipts = read_pdf_all(source)
-            else:
-                receipts = [read_pdf(source)]
+            receipts = read_pdf_all(source)
 
             db = get_db()
             for i, receipt in enumerate(receipts, 1):
