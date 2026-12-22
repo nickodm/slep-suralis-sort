@@ -57,6 +57,23 @@ def get_argparser() -> ArgumentParser:
     )
     p_receipt_read.add_argument("source", help="Archivo PDF de la factura")
 
+    p_receipt_list = subp_receipt.add_parser(
+        "list", help="Lista todas las facturas en la base de datos"
+    )
+
+    def int_or_str(val) -> int | str:
+        try:
+            return int(val)
+        except ValueError:
+            return val
+
+    p_receipt_list.add_argument(
+        "-u",
+        "--unit",
+        help="ID o nombre de la unidad para filtrar el listado",
+        type=int_or_str,
+    )
+
     #########
     # UNITS
     #########
@@ -129,6 +146,36 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                     if unit is not None:
                         print(f'Esta boleta pertenece a la unidad "{unit.name}".')
+
+            return 0
+
+        case "list":
+            with get_db() as db:
+                unit_arg: int | str | None = parsed_args.unit
+
+                table = Table()
+
+                table.add_column("N° Factura")
+                table.add_column("N° Cliente")
+                table.add_column("Lectura Actual")
+                table.add_column("Lectura Anterior")
+                table.add_column("Consumo (m3)")
+                table.add_column("Total a Pagar")
+
+                receipts = db.get_receipts(unit_arg)
+
+                for receipt in receipts:
+                    table.add_row(
+                        receipt.receipt_number,
+                        receipt.client_number,
+                        receipt.actual_read.strftime("%d-%m-%Y"),
+                        receipt.previous_read.strftime("%d-%m-%Y"),
+                        str(receipt.used),
+                        str(receipt.total_account),
+                    )
+
+                print(table)
+                print(f"=== Total de facturas registradas: {len(receipts)}")
 
             return 0
 

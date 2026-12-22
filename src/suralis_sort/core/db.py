@@ -1,3 +1,4 @@
+import datetime as dt
 import importlib.resources
 import sqlite3
 
@@ -102,6 +103,92 @@ class Database:
 
         unit = Unit(id=result[0], name=result[1], address=result[2])
         return unit
+
+    def get_unit_by_id(self, id: int) -> Unit | None:
+        cursor = self._conn.execute(
+            "SELECT id, name, address FROM units WHERE id = ?", (id,)
+        )
+
+        result = cursor.fetchone()
+
+        if result is None:
+            return None
+
+        unit = Unit(id=result[0], name=result[1], address=result[2])
+        return unit
+
+    def get_unit_by_name(self, name: str) -> Unit | None:
+        cursor = self._conn.execute(
+            "SELECT id, name, address FROM units WHERE name = ?", (name,)
+        )
+
+        result = cursor.fetchone()
+
+        if result is None:
+            return None
+
+        unit = Unit(id=result[0], name=result[1], address=result[2])
+        return unit
+
+    def get_receipts(
+        self, unit: Unit | int | str | None = None
+    ) -> list[SuralisReceipt]:
+        buffer = []
+
+        if unit is None:
+            cursor = self._conn.execute("""
+                SELECT
+                    id, unit_id, actual_read, previous_read, used,
+                    client_number_id, meter_number_id, total_account
+                FROM
+                    receipts""")
+
+            while result := cursor.fetchone():
+                receipt = SuralisReceipt(
+                    receipt_number=result[0],
+                    actual_read=dt.datetime.fromisoformat(result[2]),
+                    previous_read=dt.datetime.fromisoformat(result[3]),
+                    used=result[4],
+                    client_number=result[5],
+                    meter_number=result[6],
+                    total_account=result[7],
+                )
+                buffer.append(receipt)
+
+            return buffer
+
+        elif isinstance(unit, int):
+            unit: Unit | None = self.get_unit_by_id(unit)
+        elif isinstance(unit, str):
+            unit: Unit | None = self.get_unit_by_name(unit)
+
+        if unit is None:
+            raise UnitNotFoundError
+
+        cursor = self._conn.execute(
+            """
+            SELECT
+                id, unit_id, actual_read, previous_read, used,
+                client_number_id, meter_number_id, total_account
+            FROM
+                receipts
+            WHERE unit_id = ?""",
+            (unit.id,),
+        )
+
+        while result := cursor.fetchone():
+            receipt = SuralisReceipt(
+                receipt_number=result[0],
+                actual_read=dt.datetime.fromisoformat(result[2]),
+                previous_read=dt.datetime.fromisoformat(result[3]),
+                used=result[4],
+                client_number=result[5],
+                meter_number=result[6],
+                total_account=result[7],
+            )
+            buffer.append(receipt)
+
+        return buffer
 
     def __enter__(self) -> Self:
         self._conn.__enter__()
