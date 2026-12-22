@@ -1,4 +1,3 @@
-import sqlite3
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
@@ -7,7 +6,11 @@ from rich.table import Table
 
 from suralis_sort.core.config import config_file_path
 from suralis_sort.core.db import get_db
-from suralis_sort.core.errors import SuralisSortError, UnitNotFoundError
+from suralis_sort.core.errors import (
+    RepeatedReceiptError,
+    SuralisSortError,
+    UnitNotFoundError,
+)
 from suralis_sort.core.parser import read_pdf_all
 
 console = Console()
@@ -111,12 +114,18 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                 for receipt in receipts:
                     try:
                         db.add_receipt(receipt)
+                        unit = db.get_receipt_unit(receipt)
+
+                        if unit is None:
+                            raise UnitNotFoundError
                     except UnitNotFoundError as e:
                         eprint(f"Boleta {receipt.receipt_number}: {e}")
-                    except sqlite3.IntegrityError:
-                        eprint(f"Boleta {receipt.receipt_number}: ya está registrada.")
-                    else:
-                        added += 1
+                        return 1
+                    except RepeatedReceiptError as e:
+                        eprint(e)
+                        continue
+
+                    added += 1
 
             print(f"Boletas agregadas: {added} de {len(receipts)}")
 

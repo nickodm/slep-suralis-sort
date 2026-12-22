@@ -6,7 +6,7 @@ from typing_extensions import Self
 
 from suralis_sort import data
 from suralis_sort.core.config import get_config
-from suralis_sort.core.errors import UnitNotFoundError
+from suralis_sort.core.errors import RepeatedReceiptError, UnitNotFoundError
 from suralis_sort.core.models import Unit
 from suralis_sort.core.parser import SuralisReceipt
 
@@ -35,7 +35,13 @@ class Database:
         dml = importlib.resources.read_text(data, "dml.sql")
         self._conn.executescript(dml)
 
-    def add_receipt(self, receipt: SuralisReceipt) -> bool:
+    def add_receipt(self, receipt: SuralisReceipt) -> None:
+        """Add a receipt to the database.
+
+        Raises:
+            RepeatedReceptError: When the receipt already exists in the
+                database.
+        """
         client_number = receipt.client_number
 
         cursor = self._conn.execute(
@@ -53,30 +59,34 @@ class Database:
         meter_number = receipt.meter_number
         total_amount = receipt.total_account
 
-        self._conn.execute(
-            """INSERT INTO receipts(
-            id,
-            unit_id,
-            actual_read,
-            previous_read,
-            used,
-            client_number_id,
-            meter_number_id,
-            total_account
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            [
-                receipt.receipt_number,
+        try:
+            self._conn.execute(
+                """INSERT INTO receipts(
+                id,
                 unit_id,
                 actual_read,
                 previous_read,
                 used,
-                client_number,
-                meter_number,
-                total_amount,
-            ],
-        )
-
-        return False
+                client_number_id,
+                meter_number_id,
+                total_account
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    receipt.receipt_number,
+                    unit_id,
+                    actual_read,
+                    previous_read,
+                    used,
+                    client_number,
+                    meter_number,
+                    total_amount,
+                ],
+            )
+        except sqlite3.IntegrityError as e:
+            if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
+                raise RepeatedReceiptError(receipt)
+            else:
+                raise
 
     def get_units(self) -> list[Unit]:
         cursor = self._conn.execute("SELECT * FROM units")
