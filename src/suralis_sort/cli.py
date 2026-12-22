@@ -88,8 +88,6 @@ def get_argparser() -> ArgumentParser:
 
     p_units_list = subp_units.add_parser("list", help="Muestra todas las unidades")
 
-    p_sort = subp.add_parser("sort", help="Ordena y organiza facturas")
-
     p_config = subp.add_parser("config", help="Configuración del programa")
 
     p_config.add_argument(
