@@ -33,8 +33,6 @@ def get_argparser() -> ArgumentParser:
 
     subp = parser.add_subparsers(dest="cmd")
 
-    p_gui = subp.add_parser("gui", help="Abre la interfaz gráfica del programa")
-
     ############
     # RECEIPTS
     ############
