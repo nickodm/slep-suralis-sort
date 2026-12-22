@@ -1,5 +1,7 @@
+import os
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
+from typing import Generator
 
 from rich.console import Console
 from rich.prompt import Prompt
@@ -14,7 +16,7 @@ from suralis_sort.core.errors import (
     SuralisSortError,
     UnitNotFoundError,
 )
-from suralis_sort.core.parser import read_pdf_all
+from suralis_sort.core.parser import read_dir_all, read_pdf_all
 
 console = Console()
 print = console.print
@@ -46,8 +48,24 @@ def get_argparser() -> ArgumentParser:
         "add", help="Agrega una boleta a la base de datos"
     )
 
-    p_receipt_add.add_argument(
-        "--pdf", help="Ruta del archivo PDF con la o las facturas", type=Path
+    p_receipt_add_source = p_receipt_add.add_mutually_exclusive_group(required=True)
+
+    p_receipt_add_source.add_argument(
+        "-p",
+        "--pdf",
+        help="Ruta del archivo PDF con la o las facturas",
+        type=Path,
+        metavar="PATH",
+        dest="pdf_path",
+    )
+
+    p_receipt_add_source.add_argument(
+        "-d",
+        "--directory",
+        help="Ruta de la carpeta en la que se buscarán facturas.",
+        type=Path,
+        metavar="PATH",
+        dest="dir_path",
     )
 
     p_receipt_read = subp_receipt.add_parser(
@@ -120,16 +138,28 @@ def get_argparser() -> ArgumentParser:
 def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
         case "add":
-            receipts = read_pdf_all(parsed_args.pdf)
+            pdf_path: Path | None = parsed_args.pdf_path
+            dir_path: Path | None = parsed_args.dir_path
 
-            if not receipts:
-                eprint("El archivo PDF no contiene boletas suralis válidas.")
+            if dir_path is not None and not dir_path.is_dir():
+                eprint("La ruta especificada no es un directorio.")
+                return 1
+
+            if dir_path is not None:
+                receipts = read_dir_all(dir_path)
+            elif pdf_path is not None:
+                receipts = read_pdf_all(pdf_path)
+            else:
+                # TODO: Manual writing
+                eprint("Debes especificar una fuente para leer los datos.")
                 return 1
 
             added = 0
+            all = 0
 
             with get_db() as db:
                 for receipt in receipts:
+                    all += 1
                     try:
                         db.add_receipt(receipt)
                         unit = db.get_receipt_unit(receipt)
@@ -149,9 +179,9 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                     added += 1
 
-            print(f"Boletas agregadas: {added} de {len(receipts)}")
+            print(f"Boletas agregadas: {added} de {all}")
 
-            return 0 if added == len(receipts) else 1
+            return 0 if added == all else 1
 
         case "read":
             source = parsed_args.source

@@ -1,6 +1,8 @@
 import datetime as dt
+import os
 import re
 from pathlib import Path
+from typing import Generator
 
 import pypdf
 
@@ -106,9 +108,7 @@ def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt:
     return result
 
 
-def read_pdf_all(source: Path) -> list[SuralisReceipt]:
-    buffer = []
-
+def read_pdf_all(source: Path) -> Generator[SuralisReceipt]:
     with pypdf.PdfReader(source) as pdf:
         for page in pdf.pages:
             text = page.extract_text()
@@ -116,6 +116,15 @@ def read_pdf_all(source: Path) -> list[SuralisReceipt]:
 
             if result is not None:
                 result.add_page(page)
-                buffer.append(result)
+                yield result
 
-    return buffer
+
+def read_dir_all(directory: Path) -> Generator[SuralisReceipt]:
+    for root, dirs, files in os.walk(directory):
+        for file in files:
+            abspath = Path(root) / file
+
+            if abspath.suffix != ".pdf":
+                continue
+
+            yield from read_pdf_all(abspath)
