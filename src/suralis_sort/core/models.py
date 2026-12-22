@@ -1,6 +1,8 @@
 import datetime as dt
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
+import pypdf
 from typing_extensions import Any
 
 
@@ -29,6 +31,7 @@ class SuralisReceipt:
     receipt_number: str
     meter_number: str
     total_account: int
+    pdf: pypdf.PdfWriter | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -43,3 +46,19 @@ class SuralisReceipt:
         buffer += f"Consumo        : {self.used} m3\n"
         buffer += f"Total a pagar  : {self.total_account}\n"
         return buffer
+
+    def write_pdf(self, output: Path) -> bool:
+        """Write the receipt PDF to `output`."""
+        if self.pdf is None:
+            return False
+
+        with open(output, "wb") as fp:
+            self.pdf.write(fp)
+
+        return True
+
+    def add_page(self, page: pypdf.PageObject) -> bool:
+        if self.pdf is None:
+            self.pdf = pypdf.PdfWriter()
+        self.pdf.add_page(page)
+        return True

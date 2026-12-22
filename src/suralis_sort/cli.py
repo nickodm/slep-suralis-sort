@@ -12,6 +12,7 @@ from suralis_sort.core.errors import (
     UnitNotFoundError,
 )
 from suralis_sort.core.parser import read_pdf_all
+from suralis_sort.core.saves import save_receipt
 
 console = Console()
 print = console.print
@@ -124,6 +125,10 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                     except RepeatedReceiptError as e:
                         eprint(e)
                         continue
+
+                    save_receipt(receipt, unit)
+
+                    print(f"Boleta N°{receipt.receipt_number} de {unit.name} guardada.")
 
                     added += 1
 

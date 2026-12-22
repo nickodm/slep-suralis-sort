@@ -96,10 +96,12 @@ def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt:
         page = pdf.get_page(page_index)
         text = page.extract_text()
 
-    result = read_text(text)
+        result = read_text(text)
 
-    if result is None:
-        raise InvalidReceiptError(source)
+        if result is None:
+            raise InvalidReceiptError(source)
+
+        result.save_page(page)
 
     return result
 
@@ -113,6 +115,7 @@ def read_pdf_all(source: Path) -> list[SuralisReceipt]:
             result = read_text(text)
 
             if result is not None:
+                result.add_page(page)
                 buffer.append(result)
 
     return buffer
