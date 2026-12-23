@@ -113,6 +113,62 @@ def get_argparser() -> ArgumentParser:
 
     p_units_list = subp_units.add_parser("list", help="Muestra todas las unidades")
 
+    ##################
+    # CLIENT NUMBERS
+    ##################
+
+    p_client_numbers = subp.add_parser(
+        "client-number",
+        help="Gestiona números de cliente",
+        description="Gestiona números de cliente",
+    )
+
+    subp_client_numbers = p_client_numbers.add_subparsers(dest="subcmd")
+
+    p_cn_add = subp_client_numbers.add_parser(
+        "add",
+        help="Agrega un número de cliente",
+        description="Agrega un número de cliente a la base de datos.",
+    )
+
+    p_cn_add.add_argument("-n", "--number", help="Número de cliente", required=True)
+
+    p_cn_add.add_argument(
+        "-u",
+        "--unit",
+        help="Unidad del número de cliente",
+        required=True,
+        type=int_or_str,
+    )
+
+    ##########
+    # METERS
+    ##########
+
+    p_meters = subp.add_parser(
+        "meter",
+        help="Gestiona los medidores",
+        description="Gestiona los medidores en la base de datos",
+    )
+
+    subp_meters = p_meters.add_subparsers(dest="subcmd")
+
+    p_meters_add = subp_meters.add_parser(
+        "add",
+        help="Agrega un medidor",
+        description="Agrega un medidor a la base de datos",
+    )
+
+    p_meters_add.add_argument("-n", "--number", help="Número de medidor", required=True)
+
+    p_meters_add.add_argument(
+        "-c", "--client", help="Número de cliente del medidor", required=True
+    )
+
+    ##########
+    # CONFIG
+    ##########
+
     p_config = subp.add_parser("config", help="Configuración del programa")
     subp_config = p_config.add_subparsers(dest="subcmd")
 
@@ -324,6 +380,48 @@ def cmd_units(argparser: ArgumentParser, parsed_args: Namespace) -> int:
             return 1
     return 0
 
+def cmd_client_numbers(argparser: ArgumentParser, parsed_args: Namespace) -> int:
+    match parsed_args.subcmd:
+        case "add":
+            number: str = parsed_args.number
+            unit_arg: str | int = parsed_args.unit
+
+            with get_db() as db:
+                if isinstance(unit_arg, int):
+                    unit = db.get_unit_by_id(unit_arg)
+                else:
+                    unit = db.get_unit_by_name(unit_arg)
+
+                db.add_client_number(number, unit.id)
+
+            print(f"Cliente N°{number} asociado a la siguiente unidad:")
+            print(unit.as_text())
+            return 0
+
+        case _:
+            argparser.print_help()
+            return 1
+    return 0
+
+
+def cmd_meters(argparser: ArgumentParser, parsed_args: Namespace) -> int:
+    match parsed_args.subcmd:
+        case "add":
+            number: str = parsed_args.number
+            client_number: str = parsed_args.client
+
+            with get_db() as db:
+                db.add_meter_number(number, client_number)
+
+            print(f"Medidor N°{number} asociado al cliente N°{client_number}")
+            return 0
+
+        case _:
+            argparser.print_help()
+            return 1
+    return 0
+
+
 def cmd_config(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
         case "write-defaults":
@@ -356,6 +454,12 @@ def main() -> int:
 
         case "unit":
             return cmd_units(argparser, parsed_args)
+
+        case "client-number":
+            return cmd_client_numbers(argparser, parsed_args)
+
+        case "meter":
+            return cmd_meters(argparser, parsed_args)
 
         case "config":
             return cmd_config(argparser, parsed_args)

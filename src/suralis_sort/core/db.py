@@ -9,6 +9,8 @@ from suralis_sort import data
 from suralis_sort.core.config import get_config
 from suralis_sort.core.errors import (
     ReceiptOutOfRangeError,
+    RepeatedClientNumberError,
+    RepeatedMeterError,
     RepeatedReceiptError,
     UnitNotFoundError,
 )
@@ -98,6 +100,51 @@ class Database:
             else:
                 raise
 
+    def add_client_number(self, client_number: str, unit_id: int) -> None:
+        cursor = self._conn.execute(
+            """
+            SELECT u.name
+            FROM client_numbers c
+            INNER JOIN units u ON c.unit_id = u.id
+            WHERE c.id = ?
+            """,
+            (client_number,),
+        )
+
+        result = cursor.fetchone()
+
+        if result:
+            raise RepeatedClientNumberError(client_number, result[0])
+
+        self._conn.execute(
+            "INSERT INTO client_numbers(id, unit_id) VALUES (?, ?)",
+            (client_number, unit_id),
+        )
+
+    def add_meter_number(self, meter_number: str, client_number: str) -> None:
+        cursor = self._conn.execute(
+            """
+            SELECT u.name, m.client_number_id
+            FROM meter_numbers m
+            INNER JOIN client_numbers c ON m.client_number_id = c.id
+            INNER JOIN units u ON c.unit_id = u.id
+            WHERE m.id = ?
+            """,
+            (meter_number,),
+        )
+
+        result = cursor.fetchone()
+
+        if result:
+            raise RepeatedMeterError(
+                meter_number=meter_number, unit_name=result[0], client_number=result[1]
+            )
+
+        self._conn.execute(
+            "INSERT INTO meter_numbers(id, client_number_id) VALUES (?, ?)",
+            (meter_number, client_number),
+        )
+
     def get_units(self) -> Generator[Unit]:
         cursor = self._conn.execute("SELECT * FROM units")
 
@@ -121,7 +168,7 @@ class Database:
         unit = Unit(id=result[0], name=result[1], address=result[2])
         return unit
 
-    def get_unit_by_id(self, id: int) -> Unit | None:
+    def get_unit_by_id(self, id: int) -> Unit:
         cursor = self._conn.execute(
             "SELECT id, name, address FROM units WHERE id = ?", (id,)
         )
@@ -129,12 +176,12 @@ class Database:
         result = cursor.fetchone()
 
         if result is None:
-            return None
+            raise UnitNotFoundError(unit=id)
 
         unit = Unit(id=result[0], name=result[1], address=result[2])
         return unit
 
-    def get_unit_by_name(self, name: str) -> Unit | None:
+    def get_unit_by_name(self, name: str) -> Unit:
         cursor = self._conn.execute(
             "SELECT id, name, address FROM units WHERE name = ?", (name,)
         )
@@ -142,7 +189,7 @@ class Database:
         result = cursor.fetchone()
 
         if result is None:
-            return None
+            raise UnitNotFoundError(unit=name)
 
         unit = Unit(id=result[0], name=result[1], address=result[2])
         return unit
@@ -151,7 +198,6 @@ class Database:
         self, unit: Unit | int | str | None = None
     ) -> Generator[SuralisReceipt]:
 
-        raw_unit = unit
         if unit is None:
             cursor = self._conn.execute("""
                 SELECT
@@ -174,12 +220,9 @@ class Database:
             return
 
         elif isinstance(unit, int):
-            unit: Unit | None = self.get_unit_by_id(unit)
+            unit: Unit = self.get_unit_by_id(unit)
         elif isinstance(unit, str):
-            unit: Unit | None = self.get_unit_by_name(unit)
-
-        if unit is None:
-            raise UnitNotFoundError(unit=raw_unit)
+            unit: Unit = self.get_unit_by_name(unit)
 
         cursor = self._conn.execute(
             """

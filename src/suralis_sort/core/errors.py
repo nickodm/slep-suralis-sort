@@ -22,6 +22,12 @@ class UnitNotFoundError(SuralisSortError):
         super().__init__(msg)
 
 
+class ClientNumberNotFound(SuralisSortError):
+    def __init__(self, client_number: str) -> None:
+        msg = f"No hay cliente registrado con ID {client_number}"
+        super().__init__(msg)
+
+
 class InvalidReceiptError(SuralisSortError):
     def __init__(self, path: str | Path) -> None:
         path = str(Path)
@@ -38,6 +44,20 @@ class ReceiptOutOfRangeError(SuralisSortError):
         id = receipt.receipt_number
         super().__init__(f"La factura N°{id} está fuera del intervalo de registro.")
 
+
+class RepeatedClientNumberError(SuralisSortError):
+    def __init__(self, client_number: str, unit_name: str) -> None:
+        msg = f'El número de cliente {client_number} ya está registrado en la unidad "{unit_name}".'
+        super().__init__(msg)
+
+
+class RepeatedMeterError(SuralisSortError):
+    def __init__(self, meter_number: str, client_number: str, unit_name: str) -> None:
+        msg = (
+            f"El medidor N°{meter_number} ya está registrado para la unidad "
+            f'"{unit_name}" con el cliente N°{client_number}.'
+        )
+        super().__init__(msg)
 
 #################
 # CONFIG ERRORS
