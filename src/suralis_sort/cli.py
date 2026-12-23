@@ -12,6 +12,7 @@ from suralis_sort.core.config import config_file_path, get_config
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
     ConfigError,
+    ReceiptOutOfRangeError,
     RepeatedReceiptError,
     SuralisSortError,
     UnitNotFoundError,
@@ -156,6 +157,9 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
             added = 0
             all = 0
+            out_of_range = 0
+            repeated = 0
+            no_unit = 0
 
             with get_db() as db:
                 for receipt in receipts:
@@ -168,6 +172,15 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                             raise UnitNotFoundError
                     except UnitNotFoundError as e:
                         eprint(f"Boleta {receipt.receipt_number}: {e}")
+                        no_unit += 1
+                        continue
+                    except RepeatedReceiptError as e:
+                        repeated += 1
+                        eprint(e)
+                        continue
+                    except ReceiptOutOfRangeError as e:
+                        out_of_range += 1
+                        eprint(e)
                         continue
                     except SuralisSortError as e:
                         eprint(e)
@@ -179,7 +192,13 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                     added += 1
 
-            print(f"Boletas agregadas: {added} de {all}")
+            print(f"""\
+======= RESUMEN =======
+[bold green]Agregadas      : {added}[/]
+[bold red  ]Repetidas      : {repeated}[/]
+[bold red  ]Fuera de rango : {out_of_range}[/]
+[bold red  ]Sin unidad     : {no_unit}[/]
+[bold blue ]Total          : {all}[/]""")
 
             return 0 if added == all else 1
 
