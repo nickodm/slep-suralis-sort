@@ -1,6 +1,7 @@
 import datetime as dt
 import importlib.resources
 import sqlite3
+from dataclasses import dataclass
 from typing import Generator
 
 from typing_extensions import Self
@@ -16,6 +17,14 @@ from suralis_sort.core.errors import (
 )
 from suralis_sort.core.models import Unit
 from suralis_sort.core.parser import SuralisReceipt
+
+
+@dataclass
+class SummaryReceiptCountByUnit:
+    unit: Unit
+    count: int
+    used: float
+    total_account: int
 
 
 class Database:
@@ -250,6 +259,37 @@ class Database:
         self._conn.execute("DELETE FROM receipts")
         cursor = self._conn.execute("SELECT changes()")
         return int(cursor.fetchone()[0])
+
+    def get_receipt_count_by_unit(self) -> Generator[SummaryReceiptCountByUnit]:
+        cursor = self._conn.execute(
+            """
+            SELECT
+                u.id,
+                u.name,
+                u.address,
+                COUNT(r.id) AS count,
+                COALESCE(SUM(r.used), 0) AS used,
+                COALESCE(SUM(r.total_account), 0) AS total_account
+            FROM units u
+            LEFT JOIN receipts r ON r.unit_id = u.id
+            GROUP BY u.name
+            ORDER BY u.id ASC
+            """
+        )
+
+        cursor.row_factory = sqlite3.Row
+
+        while row := cursor.fetchone():
+            yield SummaryReceiptCountByUnit(
+                unit=Unit(
+                    id=row["id"],
+                    name=row["name"],
+                    address=row["address"],
+                ),
+                count=row["count"],
+                used=row["used"],
+                total_account=row["total_account"],
+            )
 
     def __enter__(self) -> Self:
         self._conn.__enter__()

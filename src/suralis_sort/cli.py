@@ -97,6 +97,12 @@ def get_argparser() -> ArgumentParser:
         type=int_or_str,
     )
 
+    p_summary = subp_receipt.add_parser(
+        "summary",
+        help="Resume las facturas registradas",
+        description="Genera un resumen de las facturas registradas",
+    )
+
     p_receipt_drop = subp_receipt.add_parser(
         "drop",
         help="Elimina TODAS las facturas de la base de datos.",
@@ -319,6 +325,37 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                 print(table)
                 print(f"=== Total de facturas registradas: {counter}")
+
+            return 0
+
+        case "summary":
+            try:
+                locale.setlocale(locale.LC_ALL, "es_CL.UTF-8")
+            except locale.Error:
+                pass
+
+            table = Table()
+
+            table.add_column("ID Unidad")
+            table.add_column("Nombre Unidad")
+            table.add_column("Dirección Unidad")
+            table.add_column("Cantidad Facturas")
+            table.add_column("Consumo Total (m3)")
+
+            with get_db() as db:
+                summary = db.get_receipt_count_by_unit()
+
+                for row in summary:
+                    unit = row.unit
+                    table.add_row(
+                        str(unit.id),
+                        unit.name,
+                        unit.address,
+                        f"{row.count:n}",
+                        f"{row.used:n}",
+                    )
+
+            print(table)
 
             return 0
 
