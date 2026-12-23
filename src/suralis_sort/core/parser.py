@@ -103,7 +103,7 @@ def read_pdf(source: Path, page_index: int = 0) -> SuralisReceipt:
         if result is None:
             raise InvalidReceiptError(source)
 
-        result.save_page(page)
+        result.add_page(page)
 
     return result
 

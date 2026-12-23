@@ -7,8 +7,19 @@ class SuralisSortError(Exception): ...
 
 
 class UnitNotFoundError(SuralisSortError):
-    def __init__(self) -> None:
-        super().__init__("No se ha encontrado unidad para ese número de cliente.")
+    def __init__(
+        self, receipt: SuralisReceipt | None = None, unit: int | str | None = None
+    ) -> None:
+        if receipt is not None:
+            msg = f"El cliente N°{receipt.client_number} no está asociado a ninguna unidad."
+        elif isinstance(unit, int):
+            msg = f"No se encontró unidad con el ID {unit}"
+        elif isinstance(unit, str):
+            msg = f'No se encontró unidad llamada "{unit}"'
+        else:
+            msg = "Unidad no encontrada."
+
+        super().__init__(msg)
 
 
 class InvalidReceiptError(SuralisSortError):

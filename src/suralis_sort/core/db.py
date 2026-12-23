@@ -61,7 +61,7 @@ class Database:
         try:
             unit_id: int = int(cursor.fetchone()[0])
         except TypeError:
-            raise UnitNotFoundError()
+            raise UnitNotFoundError(receipt)
 
         actual_read = receipt.actual_read.isoformat()
         previous_read = receipt.previous_read.isoformat()
@@ -151,6 +151,7 @@ class Database:
         self, unit: Unit | int | str | None = None
     ) -> Generator[SuralisReceipt]:
 
+        raw_unit = unit
         if unit is None:
             cursor = self._conn.execute("""
                 SELECT
@@ -178,7 +179,7 @@ class Database:
             unit: Unit | None = self.get_unit_by_name(unit)
 
         if unit is None:
-            raise UnitNotFoundError
+            raise UnitNotFoundError(unit=raw_unit)
 
         cursor = self._conn.execute(
             """
