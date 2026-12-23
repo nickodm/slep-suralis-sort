@@ -1,4 +1,4 @@
-import os
+import locale
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 from typing import Generator
@@ -211,6 +211,11 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
             return 0
 
         case "list":
+            try:
+                locale.setlocale(locale.LC_ALL, "es_CL.UTF-8")
+            except locale.Error:
+                pass
+
             with get_db() as db:
                 unit_arg: int | str | None = parsed_args.unit
 
@@ -218,25 +223,27 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
                 table.add_column("N° Factura")
                 table.add_column("N° Cliente")
-                table.add_column("Lectura Actual")
                 table.add_column("Lectura Anterior")
+                table.add_column("Lectura Actual")
                 table.add_column("Consumo (m3)")
                 table.add_column("Total a Pagar")
 
                 receipts = db.get_receipts(unit_arg)
 
+                counter = 0
                 for receipt in receipts:
                     table.add_row(
                         receipt.receipt_number,
                         receipt.client_number,
-                        receipt.actual_read.strftime("%d-%m-%Y"),
                         receipt.previous_read.strftime("%d-%m-%Y"),
-                        str(receipt.used),
-                        str(receipt.total_account),
+                        receipt.actual_read.strftime("%d-%m-%Y"),
+                        f"{receipt.used:n}",
+                        f"{receipt.total_account:n}",
                     )
+                    counter += 1
 
                 print(table)
-                print(f"=== Total de facturas registradas: {len(receipts)}")
+                print(f"=== Total de facturas registradas: {counter}")
 
             return 0
 
@@ -283,11 +290,13 @@ def cmd_units(argparser: ArgumentParser, parsed_args: Namespace) -> int:
             table.add_column("Nombre")
             table.add_column("Dirección")
 
+            counter = 0
             for unit in units:
                 table.add_row(str(unit.id), unit.name, unit.address)
+                counter += 1
 
             print(table)
-            print(f"=== Total unidades: {len(units)}")
+            print(f"=== Total unidades: {counter}")
 
             return 0
 

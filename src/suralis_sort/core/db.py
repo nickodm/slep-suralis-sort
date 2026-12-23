@@ -1,6 +1,7 @@
 import datetime as dt
 import importlib.resources
 import sqlite3
+from typing import Generator
 
 from typing_extensions import Self
 
@@ -97,14 +98,11 @@ class Database:
             else:
                 raise
 
-    def get_units(self) -> list[Unit]:
+    def get_units(self) -> Generator[Unit]:
         cursor = self._conn.execute("SELECT * FROM units")
-        buffer = []
 
-        for unit in cursor.fetchall():
-            buffer.append(Unit(id=unit[0], name=unit[1], address=unit[2]))
-
-        return buffer
+        while unit := cursor.fetchone():
+            yield Unit(id=unit[0], name=unit[1], address=unit[2])
 
     def get_receipt_unit(self, receipt: SuralisReceipt) -> Unit | None:
         cursor = self._conn.execute(
@@ -151,8 +149,7 @@ class Database:
 
     def get_receipts(
         self, unit: Unit | int | str | None = None
-    ) -> list[SuralisReceipt]:
-        buffer = []
+    ) -> Generator[SuralisReceipt]:
 
         if unit is None:
             cursor = self._conn.execute("""
@@ -163,7 +160,7 @@ class Database:
                     receipts""")
 
             while result := cursor.fetchone():
-                receipt = SuralisReceipt(
+                yield SuralisReceipt(
                     receipt_number=result[0],
                     actual_read=dt.datetime.fromisoformat(result[2]),
                     previous_read=dt.datetime.fromisoformat(result[3]),
@@ -172,9 +169,8 @@ class Database:
                     meter_number=result[6],
                     total_account=result[7],
                 )
-                buffer.append(receipt)
 
-            return buffer
+            return
 
         elif isinstance(unit, int):
             unit: Unit | None = self.get_unit_by_id(unit)
@@ -196,7 +192,7 @@ class Database:
         )
 
         while result := cursor.fetchone():
-            receipt = SuralisReceipt(
+            yield SuralisReceipt(
                 receipt_number=result[0],
                 actual_read=dt.datetime.fromisoformat(result[2]),
                 previous_read=dt.datetime.fromisoformat(result[3]),
@@ -205,9 +201,6 @@ class Database:
                 meter_number=result[6],
                 total_account=result[7],
             )
-            buffer.append(receipt)
-
-        return buffer
 
     def delete_all_receipts(self) -> int:
         self._conn.execute("DELETE FROM receipts")
