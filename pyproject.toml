@@ -18,6 +18,9 @@ dependencies = [
 [project.scripts]
 suralis-sort = "suralis_sort.cli:run"
 
+[project.gui-scripts]
+suralis-sort-gui = "suralis_sort.gui:run"
+
 [build-system]
 requires = ["uv_build>=0.13.16,<0.14.0"]
 build-backend = "uv_build"
