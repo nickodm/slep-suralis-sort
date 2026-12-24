@@ -1,0 +1,130 @@
+# suralis-sort
+
+Herramienta de línea de comandos para leer, ordenar y resumir las facturas de
+agua de Suralis en PDF. Extrae los datos de cada factura, los guarda en una
+base de datos SQLite y permite consultarlos por unidad y período, o exportarlos
+a Excel.
+
+## Características
+
+- Lee facturas en PDF (todas las páginas de cada archivo) y extrae N° de
+  factura, N° de cliente, N° de medidor, lecturas anterior y actual, consumo y
+  total a pagar.
+- Agrega facturas desde un PDF o desde una carpeta completa, detectando
+  repetidas, fuera de rango y sin unidad asociada.
+- Lista y resume las facturas por unidad y por período, con exportación a
+  Excel (`.xlsx`).
+- Gestiona unidades, números de cliente y medidores.
+- Exporta e importa la base de datos junto con las boletas guardadas (ZIP).
+
+## Requisitos
+
+- Python 3.14 o superior
+- [uv](https://docs.astral.sh/uv/) (recomendado)
+
+## Instalación
+
+```sh
+git clone <url-del-repositorio>
+cd suralis-sort
+uv sync
+```
+
+Para instalarlo como herramienta global:
+
+```sh
+uv tool install .
+```
+
+Con [pipx](https://pipx.pypa.io/):
+
+```sh
+pipx install .
+```
+
+Para actualizar tras bajar cambios nuevos: `pipx install --force .`. Para
+desinstalar: `pipx uninstall suralis-sort`.
+
+También puede ejecutarse sin instalar con `uv run suralis-sort ...`.
+
+## Uso
+
+```sh
+suralis-sort --help
+suralis-sort --version
+```
+
+### Facturas (`receipt`)
+
+| Comando | Descripción |
+| --- | --- |
+| `receipt read ARCHIVO.pdf [--raw-dict]` | Lee una factura e imprime sus datos. |
+| `receipt add -p ARCHIVO.pdf` | Agrega las facturas de un PDF a la base de datos. |
+| `receipt add -d CARPETA` | Agrega las facturas de todos los PDF de una carpeta. |
+| `receipt list [-u UNIDAD]` | Lista las facturas registradas, opcionalmente de una unidad (ID o nombre). |
+| `receipt summary [-o ARCHIVO.xlsx]` | Resume cantidad de facturas y consumo total por unidad. |
+| `receipt period [-u UNIDAD] [-o ARCHIVO.xlsx]` | Agrega las facturas por unidad y período (misma lectura anterior y actual, sin importar el N° de cliente). |
+| `receipt drop` | Elimina **todas** las facturas de la base de datos. |
+
+### Unidades, clientes y medidores
+
+```sh
+suralis-sort unit list                           # muestra todas las unidades
+suralis-sort client-number add -n 1240736 -u UNIDAD   # asocia un N° de cliente a una unidad
+suralis-sort meter add -n 123456 -c 1240736           # asocia un medidor a un N° de cliente
+```
+
+### Respaldo (`export` / `import`)
+
+```sh
+suralis-sort export -o respaldo.zip     # base de datos + boletas guardadas
+suralis-sort import respaldo.zip [-y]   # reemplaza la base de datos (-y omite la confirmación)
+```
+
+### Configuración (`config`)
+
+| Comando | Descripción |
+| --- | --- |
+| `config write-defaults` | Escribe el archivo de ajustes con los valores predeterminados. |
+| `config get-path` | Muestra la ruta del archivo de configuración. |
+| `config drop` | Elimina el archivo de configuración. |
+
+El archivo `config.toml` admite:
+
+```toml
+[receipts]
+# Carpeta en donde se guardan las boletas ordenadas.
+saves_dir = "..."
+# Período de registro (formato dd-mm-yyyy). Las facturas fuera de rango se omiten.
+initial_date = "01-01-2025"
+final_date = "31-12-2025"
+
+[database]
+# Ruta en donde se guarda la base de datos.
+path = "..."
+```
+
+## Ejemplo de flujo de trabajo
+
+```sh
+suralis-sort config write-defaults
+suralis-sort receipt add -d ./facturas
+suralis-sort receipt summary -o resumen.xlsx
+suralis-sort receipt period -u UNIDAD -o periodos.xlsx
+suralis-sort export -o respaldo.zip
+```
+
+## Estructura del proyecto
+
+```
+src/suralis_sort/
+├── cli.py        # Interfaz de línea de comandos
+├── core/         # Configuración, base de datos, lector de PDF y modelos
+└── data/         # Esquema (ddl.sql) y datos iniciales (dml.sql)
+scripts/          # Utilidades, p. ej. load-catastro.py genera dml.sql desde Catastro.xlsx
+examples/         # Facturas de ejemplo
+```
+
+## Changelog
+
+Ver [CHANGELOG.md](CHANGELOG.md).
