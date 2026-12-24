@@ -1,0 +1,70 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+
+## [0.3.0] - 2026-12-24
+
+### Agregado
+
+- `receipt summary`: resumen de las facturas registradas por unidad, con
+  cantidad de facturas y consumo total.
+- `receipt summary -o/--output`: exporta el resumen a un archivo Excel (`.xlsx`).
+- `receipt period`: agregado de las facturas por unidad y período. Suma las
+  facturas de una unidad que comparten lectura anterior y lectura actual,
+  sin importar el N° de cliente. Admite `-u/--unit` para filtrar por unidad
+  y `-o/--output` para exportar a Excel.
+- `export`: exporta la base de datos y las boletas guardadas a un archivo ZIP.
+- `import`: importa un ZIP creado con `export`, reemplazando la base de datos
+  y restaurando las boletas guardadas.
+- Dependencia `openpyxl` para escribir archivos Excel.
+
+## [0.2.0] - 2026-12-23
+
+### Agregado
+
+- Comando `client-number add` para asociar números de cliente a una unidad.
+- Comando `meter add` para asociar medidores a un número de cliente.
+
+## [0.1.1] - 2026-12-23
+
+### Corregido
+
+- Mejor mensaje de error cuando no se encuentra una unidad.
+
+## [0.1.0] - 2026-12-23
+
+Primera versión publicada.
+
+### Agregado
+
+- Lector de facturas de Suralis en PDF, con extracción de N° de factura,
+  N° de cliente, N° de medidor, lecturas, consumo y total a pagar.
+- Comando `receipt read` para leer una factura e imprimir sus datos
+  (`--raw-dict` para verlos como diccionario de Python).
+- Comando `receipt add` para agregar facturas a la base de datos desde un PDF
+  (`-p/--pdf`) o desde una carpeta (`-d/--directory`), con contadores de
+  agregadas, repetidas, fuera de rango y sin unidad.
+- Lectura de todas las páginas de un PDF por defecto.
+- Comando `receipt list` para listar las facturas registradas, con filtro
+  por unidad (`-u/--unit`).
+- Comando `receipt drop` para eliminar todas las facturas (con confirmación).
+- Comando `unit list` para mostrar las unidades.
+- Base de datos SQLite con unidades, números de cliente, medidores y facturas.
+- Script para generar los datos de unidades a partir del catastro.
+- Guardado de cada factura en PDF, ordenado por unidad y cliente.
+- Archivo de configuración y comando `config` (`write-defaults`, `get-path`,
+  `drop`), con rango de fechas de registro (`initial_date` y `final_date`).
+- Verificación de fechas: se rechazan las facturas fuera del rango configurado.
+
+### Corregido
+
+- Búsqueda de la unidad y N° de factura al agregar facturas.
+- Las facturas repetidas no mostraban el error.
+
+### Cambiado
+
+- Reorganización de módulos y de los comandos.
+- Se eliminaron el comando `sort` y el comando `gui`.
