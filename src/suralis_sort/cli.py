@@ -103,6 +103,14 @@ def get_argparser() -> ArgumentParser:
         description="Genera un resumen de las facturas registradas",
     )
 
+    p_summary.add_argument(
+        "-o",
+        "--output",
+        help="Exporta el resumen a un archivo Excel (.xlsx) en esta ruta",
+        type=Path,
+        metavar="PATH",
+    )
+
     p_receipt_drop = subp_receipt.add_parser(
         "drop",
         help="Elimina TODAS las facturas de la base de datos.",
@@ -342,6 +350,22 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
             table.add_column("Cantidad Facturas")
             table.add_column("Consumo Total (m3)")
 
+            output: Path | None = parsed_args.output
+
+            if output is not None:
+                if output.suffix.lower() != ".xlsx":
+                    output = output.with_name(output.name + ".xlsx")
+                if output.is_dir():
+                    eprint("La ruta de salida es un directorio.")
+                    return 1
+
+                from openpyxl import Workbook
+
+                wb = Workbook()
+                ws = wb.active
+                ws.title = "Resumen"
+                ws.append([col.header for col in table.columns])
+
             with get_db() as db:
                 summary = db.get_receipt_count_by_unit()
 
@@ -354,8 +378,22 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                         f"{row.count:n}",
                         f"{row.used:n}",
                     )
+                    if output is not None:
+                        ws.append([unit.id, unit.name, unit.address, row.count, row.used])
 
             print(table)
+
+            if output is not None:
+                for column in ws.columns:
+                    ws.column_dimensions[column[0].column_letter].width = (
+                        max(len(str(c.value or "")) for c in column) + 2
+                    )
+                try:
+                    wb.save(output)
+                except OSError as e:
+                    eprint(f"No se pudo escribir el archivo: {e}")
+                    return 1
+                print(f"Resumen exportado a {output}")
 
             return 0
 
