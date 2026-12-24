@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-12-24
+
+### Agregado
+
+- Interfaz gráfica (`suralis-sort-gui`) con pestañas de facturas, resumen,
+  unidades, clientes y medidores, y configuración.
+- Pestaña "Por período" en la interfaz gráfica, equivalente a
+  `receipt period`, con filtro por unidad.
+- Exportación a Excel (`.xlsx`) desde las pestañas "Resumen" y "Por período".
+- Menú "Archivo" con las opciones "Exportar…" e "Importar…", equivalentes a
+  los comandos `export` e `import`.
+
 ## [0.3.0] - 2026-12-24
 
 ### Agregado

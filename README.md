@@ -16,6 +16,7 @@ a Excel.
   Excel (`.xlsx`).
 - Gestiona unidades, números de cliente y medidores.
 - Exporta e importa la base de datos junto con las boletas guardadas (ZIP).
+- Incluye una interfaz gráfica con las mismas funciones que la línea de comandos.
 
 ## Requisitos
 
@@ -53,6 +54,17 @@ También puede ejecutarse sin instalar con `uv run suralis-sort ...`.
 suralis-sort --help
 suralis-sort --version
 ```
+
+### Interfaz gráfica
+
+```sh
+suralis-sort-gui
+```
+
+Tiene pestañas para facturas, resumen, resumen por período, unidades, clientes
+y medidores, y configuración. Las opciones **Exportar…** e **Importar…** del
+respaldo están en el menú **Archivo**, y los resúmenes pueden exportarse a
+Excel desde sus pestañas.
 
 ### Facturas (`receipt`)
 

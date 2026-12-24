@@ -1,8 +1,10 @@
 """Interfaz gráfica (tkinter) de suralis-sort. Equivalente a `cli.py`."""
 
+import gc
 import locale
 import tkinter as tk
 import traceback
+import zipfile
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -53,6 +55,46 @@ def _fill(tree: ttk.Treeview, rows: list[tuple]) -> None:
     tree.delete(*tree.get_children())
     for row in rows:
         tree.insert("", "end", values=row)
+
+
+def _save_xlsx(
+    title: str,
+    headers: list[str],
+    rows: list[list],
+    date_columns: tuple[str, ...] = (),
+) -> Path | None:
+    """Pide una ruta y guarda las filas en un archivo Excel. Devuelve la ruta."""
+    path = filedialog.asksaveasfilename(
+        title="Exportar a Excel",
+        defaultextension=".xlsx",
+        filetypes=[("Excel", "*.xlsx")],
+    )
+    if not path:
+        return None
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title
+    ws.append(headers)
+    for row in rows:
+        ws.append(row)
+
+    for column in ws.columns:
+        if column[0].value in date_columns:
+            for cell in column[1:]:
+                cell.number_format = "DD-MM-YYYY"
+        ws.column_dimensions[column[0].column_letter].width = (
+            max(len(str(c.value or "")) for c in column) + 2
+        )
+
+    try:
+        wb.save(path)
+    except OSError as e:
+        messagebox.showerror("Error", f"No se pudo escribir el archivo: {e}")
+        return None
+    return Path(path)
 
 
 class LogBox(ttk.Frame):
@@ -283,22 +325,43 @@ class ReceiptsTab(ttk.Frame, UnitsMixin):
 
 
 class SummaryTab(ttk.Frame):
+    HEADERS = [
+        "ID Unidad",
+        "Nombre Unidad",
+        "Dirección Unidad",
+        "Cantidad Facturas",
+        "Consumo Total (m3)",
+    ]
+
     def __init__(self, parent: tk.Misc, app: "App") -> None:
         super().__init__(parent, padding=8)
+        self.app = app
+
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6))
+        ttk.Button(bar, text="Exportar a Excel…", command=self.export).pack(
+            side="left"
+        )
+
         self.tree = _make_tree(
             self,
             [
-                ("ID Unidad", 80),
-                ("Nombre Unidad", 200),
-                ("Dirección Unidad", 260),
-                ("Cantidad Facturas", 120),
-                ("Consumo Total (m3)", 130),
+                (self.HEADERS[0], 80),
+                (self.HEADERS[1], 200),
+                (self.HEADERS[2], 260),
+                (self.HEADERS[3], 120),
+                (self.HEADERS[4], 130),
             ],
         )
 
-    def refresh(self) -> None:
+    def _rows(self) -> list:
         with get_db() as db:
-            rows = [
+            return list(db.get_receipt_count_by_unit())
+
+    def refresh(self) -> None:
+        _fill(
+            self.tree,
+            [
                 (
                     str(r.unit.id),
                     r.unit.name,
@@ -306,9 +369,100 @@ class SummaryTab(ttk.Frame):
                     f"{r.count:n}",
                     f"{r.used:n}",
                 )
-                for r in db.get_receipt_count_by_unit()
+                for r in self._rows()
+            ],
+        )
+
+    def export(self) -> None:
+        rows = [
+            [r.unit.id, r.unit.name, r.unit.address, r.count, r.used]
+            for r in self._rows()
+        ]
+        path = _save_xlsx("Resumen", self.HEADERS, rows)
+        if path:
+            messagebox.showinfo("Exportar", f"Resumen exportado a {path}")
+
+
+class PeriodTab(ttk.Frame, UnitsMixin):
+    HEADERS = [
+        "ID Unidad",
+        "Nombre Unidad",
+        "Lectura Anterior",
+        "Lectura Actual",
+        "Cantidad Facturas",
+        "Consumo Total (m3)",
+        "Total a Pagar",
+    ]
+
+    def __init__(self, parent: tk.Misc, app: "App") -> None:
+        super().__init__(parent, padding=8)
+        self.app = app
+        self.units = {}
+
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6))
+        ttk.Label(bar, text="Unidad:").pack(side="left")
+        self.unit_var = tk.StringVar(value=ALL_UNITS)
+        self.unit_combo = ttk.Combobox(
+            bar, textvariable=self.unit_var, state="readonly", width=40
+        )
+        self.unit_combo.pack(side="left", padx=4)
+        self.unit_combo.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
+        ttk.Button(bar, text="Exportar a Excel…", command=self.export).pack(
+            side="right"
+        )
+
+        self.tree = _make_tree(self, [(h, 120) for h in self.HEADERS])
+
+    def _rows(self) -> list:
+        selected = self.unit_var.get()
+        unit_arg = None if selected == ALL_UNITS else self.units[selected]
+        with get_db() as db:
+            return list(db.get_receipts_by_period(unit_arg))
+
+    def refresh(self) -> None:
+        names = [ALL_UNITS] + [u.name for u in self.load_units()]
+        self.unit_combo["values"] = names
+        if self.unit_var.get() not in names:
+            self.unit_var.set(ALL_UNITS)
+
+        _fill(
+            self.tree,
+            [
+                (
+                    str(r.unit.id),
+                    r.unit.name,
+                    r.previous_read.strftime("%d-%m-%Y"),
+                    r.actual_read.strftime("%d-%m-%Y"),
+                    f"{r.count:n}",
+                    f"{r.used:n}",
+                    f"{r.total_account:n}",
+                )
+                for r in self._rows()
+            ],
+        )
+
+    def export(self) -> None:
+        rows = [
+            [
+                r.unit.id,
+                r.unit.name,
+                r.previous_read.date(),
+                r.actual_read.date(),
+                r.count,
+                r.used,
+                r.total_account,
             ]
-        _fill(self.tree, rows)
+            for r in self._rows()
+        ]
+        path = _save_xlsx(
+            "Resumen por período",
+            self.HEADERS,
+            rows,
+            date_columns=("Lectura Anterior", "Lectura Actual"),
+        )
+        if path:
+            messagebox.showinfo("Exportar", f"Resumen exportado a {path}")
 
 
 class UnitsTab(ttk.Frame):
@@ -476,6 +630,7 @@ class App(tk.Tk):
         for label, cls in (
             ("Facturas", ReceiptsTab),
             ("Resumen", SummaryTab),
+            ("Por período", PeriodTab),
             ("Unidades", UnitsTab),
             ("Clientes y medidores", ClientsMetersTab),
             ("Configuración", ConfigTab),
@@ -491,6 +646,9 @@ class App(tk.Tk):
         menubar = tk.Menu(self)
 
         file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu.add_command(label="Exportar…", command=self.export_data)
+        file_menu.add_command(label="Importar…", command=self.import_data)
+        file_menu.add_separator()
         file_menu.add_command(label="Actualizar", command=self.refresh_all)
         file_menu.add_separator()
         file_menu.add_command(label="Salir", command=self.destroy)
@@ -501,6 +659,115 @@ class App(tk.Tk):
         menubar.add_cascade(label="Ayuda", menu=help_menu)
 
         self.config(menu=menubar)
+
+    def export_data(self) -> None:
+        conf = get_config()
+
+        if not conf.db_path.exists() and not conf.saves_dir.exists():
+            messagebox.showwarning(
+                "Exportar",
+                "No hay nada que exportar: no existe la base de datos ni boletas.",
+            )
+            return
+
+        path = filedialog.asksaveasfilename(
+            title="Exportar base de datos y boletas",
+            initialfile="suralis-sort-export.zip",
+            defaultextension=".zip",
+            filetypes=[("ZIP", "*.zip")],
+        )
+        if not path:
+            return
+
+        pdf_count = 0
+        try:
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+                if conf.db_path.exists():
+                    zf.write(conf.db_path, "database.sqlite3")
+
+                if conf.saves_dir.exists():
+                    for file in sorted(conf.saves_dir.rglob("*")):
+                        if file.is_file():
+                            zf.write(
+                                file, Path("saves") / file.relative_to(conf.saves_dir)
+                            )
+                            pdf_count += 1
+        except OSError as e:
+            messagebox.showerror("Error", f"No se pudo escribir el archivo: {e}")
+            return
+
+        messagebox.showinfo(
+            "Exportar",
+            f"Exportados la base de datos y {pdf_count} archivos de boletas a {path}",
+        )
+
+    def import_data(self) -> None:
+        path = filedialog.askopenfilename(
+            title="Importar base de datos y boletas",
+            filetypes=[("ZIP", "*.zip")],
+        )
+        if not path:
+            return
+
+        conf = get_config()
+
+        try:
+            zf = zipfile.ZipFile(path)
+        except (zipfile.BadZipFile, OSError):
+            messagebox.showerror("Error", "El archivo no es un ZIP válido.")
+            return
+
+        with zf:
+            if "database.sqlite3" not in zf.namelist():
+                messagebox.showerror(
+                    "Error", "El ZIP no contiene una base de datos (database.sqlite3)."
+                )
+                return
+
+            saves_root = conf.saves_dir.resolve()
+            pdfs: list[tuple[zipfile.ZipInfo, Path]] = []
+
+            for info in zf.infolist():
+                if info.is_dir() or not info.filename.startswith("saves/"):
+                    continue
+
+                dest = (conf.saves_dir / info.filename.removeprefix("saves/")).resolve()
+
+                if not dest.is_relative_to(saves_root):
+                    messagebox.showerror(
+                        "Error", f"Ruta insegura en el ZIP: {info.filename}"
+                    )
+                    return
+
+                pdfs.append((info, dest))
+
+            if conf.db_path.exists() and not messagebox.askyesno(
+                "Importar",
+                "Esto REEMPLAZARÁ la base de datos actual. ¿Continuar?",
+                icon="warning",
+                default="no",
+            ):
+                return
+
+            # Libera conexiones abiertas para poder reemplazar el archivo (Windows).
+            gc.collect()
+
+            try:
+                conf.db_path.parent.mkdir(parents=True, exist_ok=True)
+                conf.db_path.write_bytes(zf.read("database.sqlite3"))
+
+                for info, dest in pdfs:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(zf.read(info))
+            except OSError as e:
+                messagebox.showerror("Error", f"No se pudo importar: {e}")
+                return
+
+        self.refresh_all()
+        messagebox.showinfo(
+            "Importar",
+            f"Importados la base de datos y {len(pdfs)} archivos de boletas.",
+        )
 
     def show_version(self) -> None:
         from suralis_sort import VERSION
