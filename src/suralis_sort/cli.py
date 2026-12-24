@@ -111,6 +111,28 @@ def get_argparser() -> ArgumentParser:
         metavar="PATH",
     )
 
+    p_period = subp_receipt.add_parser(
+        "period",
+        help="Resume las facturas por unidad y período",
+        description="Suma las facturas de cada unidad que comparten el mismo "
+        "período (lectura anterior y actual), sin importar el N° de cliente.",
+    )
+
+    p_period.add_argument(
+        "-u",
+        "--unit",
+        help="ID o nombre de la unidad para filtrar el resumen",
+        type=int_or_str,
+    )
+
+    p_period.add_argument(
+        "-o",
+        "--output",
+        help="Exporta el resumen a un archivo Excel (.xlsx) en esta ruta",
+        type=Path,
+        metavar="PATH",
+    )
+
     p_receipt_drop = subp_receipt.add_parser(
         "drop",
         help="Elimina TODAS las facturas de la base de datos.",
@@ -388,6 +410,89 @@ def cmd_receipts(argparser: ArgumentParser, parsed_args: Namespace) -> int:
                     ws.column_dimensions[column[0].column_letter].width = (
                         max(len(str(c.value or "")) for c in column) + 2
                     )
+                try:
+                    wb.save(output)
+                except OSError as e:
+                    eprint(f"No se pudo escribir el archivo: {e}")
+                    return 1
+                print(f"Resumen exportado a {output}")
+
+            return 0
+
+        case "period":
+            try:
+                locale.setlocale(locale.LC_ALL, "es_CL.UTF-8")
+            except locale.Error:
+                pass
+
+            output: Path | None = parsed_args.output
+
+            if output is not None:
+                if output.suffix.lower() != ".xlsx":
+                    output = output.with_name(output.name + ".xlsx")
+                if output.is_dir():
+                    eprint("La ruta de salida es un directorio.")
+                    return 1
+
+            headers = [
+                "ID Unidad",
+                "Nombre Unidad",
+                "Lectura Anterior",
+                "Lectura Actual",
+                "Cantidad Facturas",
+                "Consumo Total (m3)",
+                "Total a Pagar",
+            ]
+
+            table = Table()
+            for header in headers:
+                table.add_column(header)
+
+            xlsx_rows = []
+
+            with get_db() as db:
+                for row in db.get_receipts_by_period(parsed_args.unit):
+                    table.add_row(
+                        str(row.unit.id),
+                        row.unit.name,
+                        row.previous_read.strftime("%d-%m-%Y"),
+                        row.actual_read.strftime("%d-%m-%Y"),
+                        f"{row.count:n}",
+                        f"{row.used:n}",
+                        f"{row.total_account:n}",
+                    )
+                    xlsx_rows.append(
+                        [
+                            row.unit.id,
+                            row.unit.name,
+                            row.previous_read.date(),
+                            row.actual_read.date(),
+                            row.count,
+                            row.used,
+                            row.total_account,
+                        ]
+                    )
+
+            print(table)
+
+            if output is not None:
+                from openpyxl import Workbook
+
+                wb = Workbook()
+                ws = wb.active
+                ws.title = "Resumen por período"
+                ws.append(headers)
+                for xlsx_row in xlsx_rows:
+                    ws.append(xlsx_row)
+
+                for cell in ws["C"][1:] + ws["D"][1:]:
+                    cell.number_format = "DD-MM-YYYY"
+
+                for column in ws.columns:
+                    ws.column_dimensions[column[0].column_letter].width = (
+                        max(len(str(c.value or "")) for c in column) + 2
+                    )
+
                 try:
                     wb.save(output)
                 except OSError as e:

@@ -27,6 +27,16 @@ class SummaryReceiptCountByUnit:
     total_account: int
 
 
+@dataclass
+class SummaryReceiptByPeriod:
+    unit: Unit
+    previous_read: dt.datetime
+    actual_read: dt.datetime
+    count: int
+    used: float
+    total_account: int
+
+
 class Database:
     __instance: Self | None = None
 
@@ -286,6 +296,55 @@ class Database:
                     name=row["name"],
                     address=row["address"],
                 ),
+                count=row["count"],
+                used=row["used"],
+                total_account=row["total_account"],
+            )
+
+    def get_receipts_by_period(
+        self, unit: Unit | int | str | None = None
+    ) -> Generator[SummaryReceiptByPeriod]:
+        """Aggregate receipts per unit and billing period.
+
+        Receipts of the same unit sharing the same previous and actual read
+        dates (e.g. from different client numbers) are summed together.
+        """
+        if isinstance(unit, int):
+            unit = self.get_unit_by_id(unit)
+        elif isinstance(unit, str):
+            unit = self.get_unit_by_name(unit)
+
+        query = """
+            SELECT
+                u.id,
+                u.name,
+                u.address,
+                r.previous_read,
+                r.actual_read,
+                COUNT(r.id) AS count,
+                COALESCE(SUM(r.used), 0) AS used,
+                COALESCE(SUM(r.total_account), 0) AS total_account
+            FROM receipts r
+            INNER JOIN units u ON r.unit_id = u.id
+            {where}
+            GROUP BY u.id, r.previous_read, r.actual_read
+            ORDER BY u.id ASC, r.previous_read ASC, r.actual_read ASC
+        """
+
+        if unit is None:
+            cursor = self._conn.execute(query.format(where=""))
+        else:
+            cursor = self._conn.execute(
+                query.format(where="WHERE u.id = ?"), (unit.id,)
+            )
+
+        cursor.row_factory = sqlite3.Row
+
+        while row := cursor.fetchone():
+            yield SummaryReceiptByPeriod(
+                unit=Unit(id=row["id"], name=row["name"], address=row["address"]),
+                previous_read=dt.datetime.fromisoformat(row["previous_read"]),
+                actual_read=dt.datetime.fromisoformat(row["actual_read"]),
                 count=row["count"],
                 used=row["used"],
                 total_account=row["total_account"],
