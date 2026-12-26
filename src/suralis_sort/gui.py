@@ -655,6 +655,7 @@ class App(tk.Tk):
         menubar.add_cascade(label="Archivo", menu=file_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="GitHub", command=self.show_github)
         help_menu.add_command(label="Versión", command=self.show_version)
         menubar.add_cascade(label="Ayuda", menu=help_menu)
 
@@ -773,6 +774,11 @@ class App(tk.Tk):
         from suralis_sort import VERSION
 
         messagebox.showinfo("Versión", f"Suralis Sort versión {VERSION}")
+
+    def show_github(self) -> None:
+        import webbrowser
+
+        webbrowser.open("https://github.com/nickodm/slep-suralis-sort")
 
     def refresh_all(self) -> None:
         for tab in self.tabs:
