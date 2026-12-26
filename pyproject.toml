@@ -1,7 +1,7 @@
 [project]
 name = "suralis-sort"
 version = "0.4.0"
-description = "Add your description here"
+description = "Gestor de facturas de agua de Suralis para el SLEP Llanquihue."
 readme = "README.md"
 authors = [
     { name = "Nicolás Miranda Colivoro", email = "nicolas.miranda@slepllanquihue.cl" }
