@@ -12,6 +12,7 @@ from suralis_sort.cli.parser import command, int_or_str
 from suralis_sort.core import saves
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
+    MeterNotFoundError,
     ReceiptOutOfRangeError,
     RepeatedReceiptError,
     SuralisSortError,
@@ -131,6 +132,7 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
     out_of_range = 0
     repeated = 0
     no_unit = 0
+    no_meter = 0
 
     with get_db() as db:
         for receipt in receipts:
@@ -144,6 +146,10 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
             except UnitNotFoundError as e:
                 eprint(f"Boleta {receipt.receipt_number}: {e}")
                 no_unit += 1
+                continue
+            except MeterNotFoundError as e:
+                no_meter += 1
+                eprint(e)
                 continue
             except RepeatedReceiptError as e:
                 repeated += 1
@@ -169,6 +175,7 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
 [bold red  ]Repetidas      : {repeated}[/]
 [bold red  ]Fuera de rango : {out_of_range}[/]
 [bold red  ]Sin unidad     : {no_unit}[/]
+[bold red  ]Sin medidor    : {no_meter}[/]
 [bold blue ]Total          : {all}[/]""")
 
     return 0 if added == all else 1

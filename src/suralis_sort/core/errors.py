@@ -28,6 +28,17 @@ class ClientNumberNotFound(SuralisSortError):
         super().__init__(msg)
 
 
+class MeterNotFoundError(SuralisSortError):
+    def __init__(self, receipt: SuralisReceipt) -> None:
+        msg = (
+            f"Boleta {receipt.receipt_number}: el medidor N°{receipt.meter_number} no está "
+            f"registrado para el cliente N°{receipt.client_number}. Revísala y, si "
+            f"corresponde, ejecuta: suralis-sort meter add -n {receipt.meter_number} "
+            f"-c {receipt.client_number}"
+        )
+        super().__init__(msg)
+
+
 class InvalidReceiptError(SuralisSortError):
     def __init__(self, path: str | Path) -> None:
         path = str(Path)

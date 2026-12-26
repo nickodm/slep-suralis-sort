@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from suralis_sort.core import saves
 from suralis_sort.core.db import get_db
 from suralis_sort.core.errors import (
+    MeterNotFoundError,
     ReceiptOutOfRangeError,
     RepeatedReceiptError,
     SuralisSortError,
@@ -95,7 +96,7 @@ class ReceiptsTab(Tab):
 
     def _add(self, make_receipts) -> None:
         self.log.clear()
-        added = all_ = out_of_range = repeated = no_unit = 0
+        added = all_ = out_of_range = repeated = no_unit = no_meter = 0
 
         self.app.config(cursor="watch")
         self.app.update_idletasks()
@@ -111,6 +112,10 @@ class ReceiptsTab(Tab):
                     except UnitNotFoundError as e:
                         self.log.write(f"Boleta {receipt.receipt_number}: {e}", "error")
                         no_unit += 1
+                        continue
+                    except MeterNotFoundError as e:
+                        no_meter += 1
+                        self.log.write(str(e), "error")
                         continue
                     except RepeatedReceiptError as e:
                         repeated += 1
@@ -139,6 +144,7 @@ class ReceiptsTab(Tab):
             f"Repetidas      : {repeated}\n"
             f"Fuera de rango : {out_of_range}\n"
             f"Sin unidad     : {no_unit}\n"
+            f"Sin medidor    : {no_meter}\n"
             f"Total          : {all_}"
         )
         self.app.refresh_all()
