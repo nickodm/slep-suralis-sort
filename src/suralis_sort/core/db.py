@@ -18,7 +18,7 @@ from suralis_sort.core.errors import (
     SuralisSortError,
     UnitNotFoundError,
 )
-from suralis_sort.core.models import Unit
+from suralis_sort.core.models import Commune, Unit
 from suralis_sort.core.parser import SuralisReceipt
 
 # Client numbers are only unique per company, and we only parse Suralis receipts.
@@ -183,6 +183,36 @@ class Database:
             if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
                 raise RepeatedMeterError(meter_number, client_number, unit_name)
             raise
+
+    def get_commune_all(self) -> Generator[Commune]:
+        """Get all the communes in the database."""
+        cursor = self._conn.execute("SELECT id, name FROM commune")
+
+        for row in cursor:
+            yield Commune(id=row[0], name=row[1])
+
+    def add_commune(self, commune: Commune) -> None:
+        """Add a commune to the database."""
+        cursor = self._conn.execute(
+            "INSERT INTO commune(name) VALUES (?) RETURNING id", (commune.name,)
+        )
+
+        id = cursor.fetchone()[0]
+        commune.id = id
+
+    def add_unit(self, unit: Unit) -> None:
+        """Add a unit to the database. If the unit exists, update it."""
+        self._conn.execute(
+            """
+            INSERT INTO unit(id, name, address, commune_id) VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO
+                UPDATE SET
+                    name = excluded.name,
+                    address = excluded.address,
+                    commune_id = excluded.commune_id
+            """,
+            (unit.id, unit.name, unit.address, unit.commune_id),
+        )
 
     def get_units(self) -> Generator[Unit]:
         cursor = self._conn.execute("SELECT id, name, address, commune_id FROM unit")

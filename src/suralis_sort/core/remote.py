@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from email.utils import format_datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Self
+from typing import Iterable, Self
 
 import keyring
 import openpyxl as xl
@@ -15,7 +15,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from suralis_sort.core import pdirs
 from suralis_sort.core.errors import SuralisSortError
-from suralis_sort.core.models import SuralisReceipt, Unit
+from suralis_sort.core.models import Commune, SuralisReceipt, Unit
 
 APPNAME = "suralis-sort"
 API = "https://api-gestionaenergia.minenergia.cl/api"
@@ -152,7 +152,7 @@ class GEConnection:
         if not self.is_logged_in():
             raise InvalidSessionError()
 
-    def get_units(self) -> Generator[Unit]:
+    def get_units(self, communes: Iterable[Commune]) -> Generator[Unit]:
         """Fetch the units from the remote platform. This does not need
         any token.
         """
@@ -166,13 +166,18 @@ class GEConnection:
             min_row=5, min_col=2, max_col=17, values_only=True
         )
 
+        commune_name_id: dict[str, int] = {c.name: c.id for c in communes}
+
         for row in rows:
             id: int = row[5]
-            name: str = row[4]
-            address: str = row[2]
+            name: str = row[4].strip()
+            address: str = row[2].strip()
+            commune_name: str = row[1]
 
-            # TODO: commune_id
-            yield Unit(id, name, address, 0)
+            if commune_name not in commune_name_id:
+                raise GEConnectionError(f"Comuna desconocida: {commune_name}")
+
+            yield Unit(id, name, address, commune_name_id[commune_name])
 
         wb.close()
 

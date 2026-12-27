@@ -7,6 +7,12 @@ import pypdf
 
 
 @dataclass
+class Commune:
+    id: int
+    name: str
+
+
+@dataclass
 class Unit:
     id: int
     name: str

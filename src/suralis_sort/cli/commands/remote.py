@@ -3,6 +3,7 @@ from getpass import getpass
 
 from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
+from suralis_sort.core.db import get_db
 from suralis_sort.core.remote import GEConnection
 
 PLATFORM_NAME = "Gestiona Energía"
@@ -42,6 +43,12 @@ def _configure(parser: ArgumentParser) -> None:
     )
 
     subp_unit = p_unit.add_subparsers(dest="subcmd2", metavar="subcommand")
+
+    subp_unit.add_parser(
+        "pull",
+        help="Carga las unidades registradas a la base de datos",
+        description=f"Carga las unidades registradas en {PLATFORM_NAME} a la base de datos",
+    )
 
     subp_unit.add_parser(
         "list",
@@ -124,11 +131,30 @@ def cmd_status() -> int:
 
 def cmd_unit(subcmd2: str) -> int:
     match subcmd2:
+        case "pull":
+            conn = GEConnection()
+
+            counter = 0
+            with get_db() as db:
+                communes = db.get_commune_all()
+                units = conn.get_units(communes)
+
+                for unit in units:
+                    db.add_unit(unit)
+                    counter += 1
+
+            print(f"Se agregaron {counter} unidades a la base de datos.")
+
+            return 0
+
         case "list":
             conn = GEConnection()
 
+            with get_db() as db:
+                communes = db.get_commune_all()
+
             count = 0
-            for unit in conn.get_units():
+            for unit in conn.get_units(communes):
                 print(unit)
                 count += 1
 
