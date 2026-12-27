@@ -1,0 +1,24 @@
+name: Sugerencia
+description: Sugiere una mejora o nueva función
+title: "[Sugerencia]: "
+labels: ["enhancement"]
+type: feature
+body:
+- type: textarea
+  id: description
+  attributes:
+    label: Descripción
+    description: ¿De qué trata tu sugerencia?
+    placeholder: Sugiero que...
+  validations:
+      required: true
+- type: input
+  id: name
+  attributes:
+    label: Nombre y Apellido
+- type: input
+  id: email
+  attributes:
+    label: Correo Electrónico
+    description: El programador podría comunicarse contigo en caso de requerir más información sobre la sugerencia
+    placeholder: ejemplo@slepllanquihue.cl
