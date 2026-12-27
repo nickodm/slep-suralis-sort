@@ -1,6 +1,6 @@
 [project]
 name = "suralis-sort"
-version = "0.4.0"
+version = "0.4.1"
 description = "Gestor de facturas de agua de Suralis para el SLEP Llanquihue."
 readme = "README.md"
 authors = [
