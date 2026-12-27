@@ -101,15 +101,7 @@ class Config:
 
 
 def get_config(read: bool = True) -> Config:
-    if not hasattr(get_config, "__conf"):
-        get_config.__conf = None
-    elif not read:
-        return get_config.__conf
-
     conf = Config()
-
-    if read and config_file_path.exists():
+    if read:
         conf.read()
-
-    get_config.__conf = conf
     return conf
