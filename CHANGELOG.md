@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [0.4.0] - 2026-12-24
 
+¡Primera versión con interfaz gráfica!
+
 ### Agregado
 
 - Interfaz gráfica (`suralis-sort-gui`) con pestañas de facturas, resumen,
@@ -19,6 +21,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Acceso directo a la plataforma [gestiona energía](https://gestionaenergia.minenergia.cl) en el menú "Archivo".
 - Menú "Ayuda" con las opciones "Reportar un error" y "Hacer una sugerencia",
   además de un botón para ir a GitHub y otro para ver la versión del programa.
+- Se agregó la licencia de software libre [MIT](./LICENSE).
 
 ## [0.3.0] - 2026-12-24
 

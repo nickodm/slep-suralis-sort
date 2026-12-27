@@ -15,6 +15,10 @@ dependencies = [
     "tomlkit>=0.15.3",
     "typing-extensions>=4.16.0",
 ]
+license = "MIT"
+license-files = [
+    "LICENSE",
+]
 
 [project.scripts]
 suralis-sort = "suralis_sort.cli:run"
