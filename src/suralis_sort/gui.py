@@ -647,6 +647,10 @@ class App(tk.Tk):
         menubar = tk.Menu(self)
 
         file_menu = tk.Menu(menubar, tearoff=False)
+        file_menu.add_command(
+            label="Ir a Gestiona Energía", command=self.open_gestiona_energia
+        )
+        file_menu.add_separator()
         file_menu.add_command(label="Exportar…", command=self.export_data)
         file_menu.add_command(label="Importar…", command=self.import_data)
         file_menu.add_separator()
@@ -786,6 +790,11 @@ class App(tk.Tk):
         import webbrowser
 
         webbrowser.open(GITHUB)
+
+    def open_gestiona_energia(self) -> None:
+        import webbrowser
+
+        webbrowser.open("https://gestionaenergia.minenergia.cl")
 
     def open_issue_error(self) -> None:
         import webbrowser

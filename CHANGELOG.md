@@ -16,6 +16,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Exportación a Excel (`.xlsx`) desde las pestañas "Resumen" y "Por período".
 - Menú "Archivo" con las opciones "Exportar…" e "Importar…", equivalentes a
   los comandos `export` e `import`.
+- Acceso directo a la plataforma [gestiona energía](https://gestionaenergia.minenergia.cl) en el menú "Archivo".
 - Menú "Ayuda" con las opciones "Reportar un error" y "Hacer una sugerencia",
   además de un botón para ir a GitHub y otro para ver la versión del programa.
 
