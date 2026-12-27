@@ -10,4 +10,5 @@ from suralis_sort.cli.commands import (
     meter,
     data,
     config,
+    remote,
 )
