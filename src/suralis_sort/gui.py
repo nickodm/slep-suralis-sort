@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from suralis_sort import GITHUB
 from suralis_sort.core import saves
 from suralis_sort.core.config import config_file_path, get_config
 from suralis_sort.core.db import get_db
@@ -655,7 +656,13 @@ class App(tk.Tk):
         menubar.add_cascade(label="Archivo", menu=file_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="Reportar un error", command=self.open_issue_error)
+        help_menu.add_command(
+            label="Hacer una sugerencia", command=self.open_issue_suggestion
+        )
+        help_menu.add_separator()
         help_menu.add_command(label="GitHub", command=self.show_github)
+        help_menu.add_separator()
         help_menu.add_command(label="Versión", command=self.show_version)
         menubar.add_cascade(label="Ayuda", menu=help_menu)
 
@@ -778,7 +785,17 @@ class App(tk.Tk):
     def show_github(self) -> None:
         import webbrowser
 
-        webbrowser.open("https://github.com/nickodm/slep-suralis-sort")
+        webbrowser.open(GITHUB)
+
+    def open_issue_error(self) -> None:
+        import webbrowser
+
+        webbrowser.open(f"{GITHUB}/issues/new?template=error.yml")
+
+    def open_issue_suggestion(self) -> None:
+        import webbrowser
+
+        webbrowser.open(f"{GITHUB}/issues/new?template=suggestion.yml")
 
     def refresh_all(self) -> None:
         for tab in self.tabs:
