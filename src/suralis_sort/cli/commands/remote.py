@@ -49,6 +49,27 @@ def _configure(parser: ArgumentParser) -> None:
         description=f"Lista las unidades registradas en {PLATFORM_NAME}",
     )
 
+    ##### CONSUMPTION #####
+
+    p_c = subp.add_parser(
+        "consumptions",
+        aliases=("c",),
+        help="Gestiona los consumos de agua",
+        description=f"Gestiona los consumos de agua en {PLATFORM_NAME}",
+    )
+
+    subp_c = p_c.add_subparsers(dest="subcmd2")
+
+    p_c_list = subp_c.add_parser(
+        "list",
+        aliases=("l",),
+        help="Lista los consumos registrados",
+        description=f"Lista los consumos registrados en {PLATFORM_NAME}",
+    )
+
+    p_c_list.add_argument("-u", "--unit", help="ID de la unidad", type=int)
+    p_c_list.add_argument("-y", "--year", help="Año de gestión", type=int)
+
 
 def cmd_login(email: str | None) -> int:
     if not email:
@@ -119,6 +140,28 @@ def cmd_unit(subcmd2: str) -> int:
             return 1
 
 
+def cmd_consumption(subcmd2: str, parsed_args: Namespace) -> int:
+    match subcmd2:
+        case "list":
+            unit: int = parsed_args.unit
+            year: int = parsed_args.year
+
+            if year < 2000 or year > 2100:
+                eprint("Invalid year.")
+                return 1
+
+            conn = GEConnection()
+            consumptions = conn.get_consumptions(unit, year)
+
+            for c in consumptions:
+                print(c)
+
+            return 0
+
+        case _:
+            return 1
+
+
 @command(
     "remote",
     _configure,
@@ -139,6 +182,9 @@ def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
         case "unit":
             return cmd_unit(parsed_args.subcmd2)
+
+        case "consumption" | "c":
+            return cmd_consumption(parsed_args.subcmd2, parsed_args)
 
         case _:
             argparser.print_help()

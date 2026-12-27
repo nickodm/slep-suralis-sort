@@ -1,7 +1,8 @@
 import json
 from collections.abc import Generator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from email.utils import format_datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Self
@@ -13,12 +14,38 @@ from keyring.errors import PasswordDeleteError
 from openpyxl.worksheet.worksheet import Worksheet
 
 from suralis_sort.core import pdirs
-from suralis_sort.core.models import Unit
+from suralis_sort.core.errors import SuralisSortError
+from suralis_sort.core.models import SuralisReceipt, Unit
 
 APPNAME = "suralis-sort"
 API = "https://api-gestionaenergia.minenergia.cl/api"
 REPORTS = "https://reportes.minenergia.cl/2017"
 ID = "1530"
+
+
+class GEConnectionError(SuralisSortError): ...
+
+
+class InvalidSessionError(GEConnectionError):
+    def __init__(self) -> None:
+        super().__init__("Sesión inválida. Por favor, inicie sesión nuevamente.")
+
+
+@dataclass
+class Consumption:
+    unit_id: int
+    initial_read_date: datetime
+    final_read_date: datetime
+    quantity: float
+    id: int | None = None
+
+    @classmethod
+    def from_receipt(cls, receipt: SuralisReceipt) -> Self:
+        quantity = receipt.used
+        initial_read_date = receipt.previous_read
+        final_read_date = receipt.actual_read
+
+        return cls(0, initial_read_date, final_read_date, quantity)
 
 
 @dataclass
@@ -120,6 +147,11 @@ class GEConnection:
         """Check whether the connection is ok."""
         return self.fetch_token() and not self.token.is_expired()
 
+    def raise_invalid_session(self) -> None:
+        """Raise if the session is not valid."""
+        if not self.is_logged_in():
+            raise InvalidSessionError()
+
     def get_units(self) -> Generator[Unit]:
         """Fetch the units from the remote platform. This does not need
         any token.
@@ -143,3 +175,42 @@ class GEConnection:
             yield Unit(id, name, address, 0)
 
         wb.close()
+
+    def get_consumptions(self, unit_id: int, year: int) -> Generator[Consumption]:
+        """Get unit consumptions from Gestiona Energía, in the given year."""
+        self.raise_invalid_session()
+        headers = {"Authorization": f"Bearer {self.token.key}"}
+
+        params = {
+            "divisionId": unit_id,
+            "anioDoc": year,
+        }
+
+        i = 1
+
+        while True:
+            params["page"] = i
+
+            with requests.get(
+                f"{API}/aguas", params=params, headers=headers, timeout=30
+            ) as res:
+                res.raise_for_status()
+                data: dict = res.json()
+
+            consumptions: list[dict] = data["consumos"]
+
+            if not consumptions:
+                break
+
+            for c in consumptions:
+                initial_read_date = datetime.fromisoformat(c["inicioLectura"])
+                final_read_date = datetime.fromisoformat(c["finLectura"])
+                yield Consumption(
+                    id=c["id"],
+                    initial_read_date=initial_read_date,
+                    final_read_date=final_read_date,
+                    quantity=c["cantidad"],
+                    unit_id=c["divisionId"],
+                )
+
+            i += 1

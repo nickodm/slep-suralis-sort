@@ -4,6 +4,7 @@ from suralis_sort.cli import commands  # noqa: F401 (registers the commands)
 from suralis_sort.cli.console import econsole, eprint
 from suralis_sort.cli.parser import get_argparser
 from suralis_sort.core.errors import ConfigError, SuralisSortError
+from suralis_sort.core.remote import GEConnectionError
 
 
 def main() -> int:
@@ -23,6 +24,9 @@ def run() -> int:
         return main()
     except ConfigError as e:
         eprint(f"Error en el archivo de configuración: {e}")
+        return 1
+    except GEConnectionError as e:
+        eprint(f"Error de conexión: {e}")
         return 1
     except SuralisSortError as e:
         eprint(f"Error: {e}")
