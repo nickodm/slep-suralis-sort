@@ -1,0 +1,37 @@
+name: Reporte de Error
+description: Reportar un error en la aplicación
+title: "[Error]: "
+labels: ["bug"]
+type: bug
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: ¿Qué ocurrió?
+      description: Intenta ser lo más específico posible
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: ¿En qué interfaz se presenta el error?
+      options:
+        - Interfaz Gráfica (GUI)
+        - Línea de Comandos (CLI)
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Nombre y Apellido
+    validations:
+      required: false
+  - type: input
+    id: email
+    attributes:
+      label: Correo Electrónico
+      description: En caso de ser necesario, el programador podría comunicarse contigo
+      placeholder: nombre.apellido@slepllanquihue.cl
+    validations:
+        required: false
