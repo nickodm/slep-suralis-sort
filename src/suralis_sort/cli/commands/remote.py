@@ -1,6 +1,7 @@
 from argparse import ArgumentParser, Namespace
+from getpass import getpass
 
-from suralis_sort.cli.console import print
+from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
 from suralis_sort.core.remote import GEConnection
 
@@ -9,6 +10,28 @@ PLATFORM_NAME = "Gestiona Energía"
 
 def _configure(parser: ArgumentParser) -> None:
     subp = parser.add_subparsers(dest="subcmd")
+
+    ##### LOGIN #####
+
+    p_login = subp.add_parser(
+        "login", help="Inicia sesión", description=f"Inicia sesión en {PLATFORM_NAME}"
+    )
+
+    p_login.add_argument("email", help="Correo electrónico para iniciar sesión")
+
+    ##### LOGOUT #####
+
+    subp.add_parser(
+        "logout", help="Cierra sesión", description=f"Cierra sesión en {PLATFORM_NAME}"
+    )
+
+    ##### STATUS #####
+
+    subp.add_parser(
+        "status",
+        help="Muestra el estado de la conexión",
+        description=f"Muestra el estado de la conexión con {PLATFORM_NAME}",
+    )
 
     ##### UNIT #####
 
@@ -25,6 +48,57 @@ def _configure(parser: ArgumentParser) -> None:
         help="Lista las unidades registradas",
         description=f"Lista las unidades registradas en {PLATFORM_NAME}",
     )
+
+
+def cmd_login(email: str | None) -> int:
+    if not email:
+        eprint("Correo electrónico inválido.")
+        return 1
+
+    passwd = getpass("Contraseña: ")
+
+    if not passwd:
+        eprint("Contraseña inválida.")
+        return 1
+
+    conn = GEConnection()
+
+    success: bool = conn.login(email, passwd)
+
+    if success:
+        print("Inicio de sesión exitoso.")
+        return 0
+    else:
+        eprint("Correo electrónico o contraseña incorrectos.")
+        return 1
+
+
+def cmd_logout() -> int:
+    conn = GEConnection()
+    res = conn.logout()
+
+    if res:
+        print("Sesión cerrada.")
+        return 0
+    else:
+        eprint("No había ninguna sesión iniciada.")
+        return 1
+
+
+def cmd_status() -> int:
+    conn = GEConnection()
+    email = conn.read_email()
+
+    if not email:
+        eprint("No se ha iniciado sesión.")
+        return 1
+
+    if conn.is_logged_in():
+        print(f"Sesión iniciada con [blue]{email}[/].")
+        return 0
+    else:
+        eprint(f"Sesión de [blue]{email}[/] expirada, inicie sesión nuevamente.")
+        return 1
 
 
 def cmd_unit(subcmd2: str) -> int:
@@ -53,6 +127,16 @@ def cmd_unit(subcmd2: str) -> int:
 )
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
+        case "login":
+            email: str | None = parsed_args.email
+            return cmd_login(email)
+
+        case "logout":
+            return cmd_logout()
+
+        case "status":
+            return cmd_status()
+
         case "unit":
             return cmd_unit(parsed_args.subcmd2)
 
