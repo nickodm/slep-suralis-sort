@@ -185,32 +185,34 @@ class Database:
             raise
 
     def get_units(self) -> Generator[Unit]:
-        cursor = self._conn.execute("SELECT id, name, address FROM unit")
+        cursor = self._conn.execute("SELECT id, name, address, commune_id FROM unit")
 
         while unit := cursor.fetchone():
-            yield Unit(id=unit[0], name=unit[1], address=unit[2])
+            yield Unit(id=unit[0], name=unit[1], address=unit[2], commune_id=unit[3])
 
     def get_receipt_unit(self, receipt: SuralisReceipt) -> Unit | None:
         cursor = self._conn.execute(
             """
-            SELECT u.id, u.name, u.address FROM unit u
+            SELECT u.id, u.name, u.address, u.commune_id FROM unit u
             INNER JOIN client c ON c.unit_id = u.id
             INNER JOIN company co ON co.id = c.company_id
             WHERE co.name = ? AND c.number = ?""",
             (COMPANY, receipt.client_number),
         )
 
-        result: tuple[int, str, str] | None = cursor.fetchone()
+        result: tuple[int, str, str, int] | None = cursor.fetchone()
 
         if result is None:
             return None
 
-        unit = Unit(id=result[0], name=result[1], address=result[2])
+        unit = Unit(
+            id=result[0], name=result[1], address=result[2], commune_id=result[3]
+        )
         return unit
 
     def get_unit_by_id(self, id: int) -> Unit:
         cursor = self._conn.execute(
-            "SELECT id, name, address FROM unit WHERE id = ?", (id,)
+            "SELECT id, name, address, commune_id FROM unit WHERE id = ?", (id,)
         )
 
         result = cursor.fetchone()
@@ -218,12 +220,14 @@ class Database:
         if result is None:
             raise UnitNotFoundError(unit=id)
 
-        unit = Unit(id=result[0], name=result[1], address=result[2])
+        unit = Unit(
+            id=result[0], name=result[1], address=result[2], commune_id=result[3]
+        )
         return unit
 
     def get_unit_by_name(self, name: str) -> Unit:
         cursor = self._conn.execute(
-            "SELECT id, name, address FROM unit WHERE name = ?", (name,)
+            "SELECT id, name, address, commune_id FROM unit WHERE name = ?", (name,)
         )
 
         result = cursor.fetchone()
@@ -231,7 +235,9 @@ class Database:
         if result is None:
             raise UnitNotFoundError(unit=name)
 
-        unit = Unit(id=result[0], name=result[1], address=result[2])
+        unit = Unit(
+            id=result[0], name=result[1], address=result[2], commune_id=result[3]
+        )
         return unit
 
     def get_receipts(
@@ -281,6 +287,7 @@ class Database:
                 u.id,
                 u.name,
                 u.address,
+                u.commune_id,
                 COUNT(r.id) AS count,
                 COALESCE(SUM(r.used), 0) AS used,
                 COALESCE(SUM(r.total_account), 0) AS total_account
@@ -299,6 +306,7 @@ class Database:
                     id=row["id"],
                     name=row["name"],
                     address=row["address"],
+                    commune_id=row["commune_id"],
                 ),
                 count=row["count"],
                 used=row["used"],
@@ -323,6 +331,7 @@ class Database:
                 u.id,
                 u.name,
                 u.address,
+                u.commune_id,
                 r.previous_read,
                 r.actual_read,
                 COUNT(r.id) AS count,
@@ -346,7 +355,12 @@ class Database:
 
         while row := cursor.fetchone():
             yield SummaryReceiptByPeriod(
-                unit=Unit(id=row["id"], name=row["name"], address=row["address"]),
+                unit=Unit(
+                    id=row["id"],
+                    name=row["name"],
+                    address=row["address"],
+                    commune_id=row["commune_id"],
+                ),
                 previous_read=dt.datetime.fromisoformat(row["previous_read"]),
                 actual_read=dt.datetime.fromisoformat(row["actual_read"]),
                 count=row["count"],

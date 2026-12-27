@@ -1,9 +1,9 @@
 import datetime as dt
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import pypdf
-from typing_extensions import Any
 
 
 @dataclass
@@ -11,6 +11,7 @@ class Unit:
     id: int
     name: str
     address: str
+    commune_id: int
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
