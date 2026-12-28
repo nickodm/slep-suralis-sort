@@ -63,7 +63,7 @@ suralis-sort-gui
 ```
 
 Tiene pestañas para facturas, resumen, resumen por período, unidades, clientes
-y medidores, y configuración. Las opciones **Exportar…** e **Importar…** del
+y medidores, Gestiona Energía y configuración. Las opciones **Exportar…** e **Importar…** del
 respaldo están en el menú **Archivo**, y los resúmenes pueden exportarse a
 Excel desde sus pestañas.
 
@@ -102,8 +102,8 @@ Los comandos más usados tienen alias de una letra (ver `--help`), por ejemplo
 ### Gestiona Energía (`remote`)
 
 Conexión con la plataforma
-[Gestiona Energía](https://gestionaenergia.minenergia.cl). Disponible solo en la
-línea de comandos.
+[Gestiona Energía](https://gestionaenergia.minenergia.cl). En la interfaz
+gráfica está en la pestaña "Gestiona Energía".
 
 | Comando | Descripción |
 | --- | --- |

@@ -14,6 +14,7 @@ from keyring.errors import PasswordDeleteError
 from openpyxl.worksheet.worksheet import Worksheet
 
 from suralis_sort.core import pdirs
+from suralis_sort.core.db import Database
 from suralis_sort.core.errors import SuralisSortError
 from suralis_sort.core.models import Commune, SuralisReceipt, Unit
 
@@ -251,3 +252,14 @@ class GEConnection:
                 )
 
             i += 1
+
+
+def pull_units(conn: GEConnection, db: Database) -> int:
+    """Add or update in the database the units of the platform."""
+    count = 0
+
+    for unit in conn.get_units(db.get_communes()):
+        db.add_unit(unit)
+        count += 1
+
+    return count

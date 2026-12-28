@@ -19,6 +19,8 @@ medidor, y vuelve a agregar las boletas con `receipt add -d`.
   (`login`, `logout`, `status`), listar las unidades o cargarlas en la base de
   datos (`unit list`, `unit pull`) y consultar los consumos registrados
   (`consumptions list`).
+- Pestaña "Gestiona Energía" en la interfaz gráfica, con las mismas funciones
+  que el comando `remote`.
 - Alias de una letra para los comandos más usados de la CLI, por ejemplo
   `r l` para `receipt list` (ver `--help`).
 - Listar, modificar y eliminar clientes y medidores, en la CLI (`client` y

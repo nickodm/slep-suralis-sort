@@ -13,6 +13,7 @@ from suralis_sort.gui.tabs.clients_meters import ClientsMetersTab
 from suralis_sort.gui.tabs.config import ConfigTab
 from suralis_sort.gui.tabs.period import PeriodTab
 from suralis_sort.gui.tabs.receipts import ReceiptsTab
+from suralis_sort.gui.tabs.remote import RemoteTab
 from suralis_sort.gui.tabs.summary import SummaryTab
 from suralis_sort.gui.tabs.units import UnitsTab
 
@@ -36,6 +37,7 @@ class App(tk.Tk):
             ("Por período", PeriodTab),
             ("Unidades", UnitsTab),
             ("Clientes y medidores", ClientsMetersTab),
+            ("Gestiona Energía", RemoteTab),
             ("Configuración", ConfigTab),
         ):
             tab = cls(nb, self)

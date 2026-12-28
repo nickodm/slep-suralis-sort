@@ -6,7 +6,7 @@ from suralis_sort.cli.commands.unit import print_units
 from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
 from suralis_sort.core.db import get_db
-from suralis_sort.core.remote import GEConnection
+from suralis_sort.core.remote import GEConnection, pull_units
 
 PLATFORM_NAME = "Gestiona Energía"
 
@@ -146,14 +146,8 @@ def cmd_unit(subcmd2: str) -> int:
         case "pull" | "p":
             conn = GEConnection()
 
-            counter = 0
             with get_db() as db:
-                communes = db.get_communes()
-                units = conn.get_units(communes)
-
-                for unit in units:
-                    db.add_unit(unit)
-                    counter += 1
+                counter = pull_units(conn, db)
 
             print(f"Se agregaron {counter} unidades a la base de datos.")
 
