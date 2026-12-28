@@ -1,4 +1,5 @@
 import json
+import math
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -47,6 +48,13 @@ class MissingDatesError(GEConnectionError):
         )
 
 
+class AlreadyUploadedError(GEConnectionError):
+    def __init__(self) -> None:
+        super().__init__(
+            "Ya existe un consumo igual (misma cantidad y mes) en la plataforma."
+        )
+
+
 @dataclass
 class Consumption:
     unit_id: int
@@ -62,6 +70,21 @@ class Consumption:
         final_read_date = receipt.actual_read
 
         return cls(0, initial_read_date, final_read_date, quantity)
+
+    def is_duplicate_of(self, other: "Consumption") -> bool:
+        """Whether both consumptions are of the same unit, have the same
+        quantity and are loaded in the same month (the one of the final
+        read date).
+        """
+        if self.final_read_date is None or other.final_read_date is None:
+            return False
+
+        return (
+            self.unit_id == other.unit_id
+            and math.isclose(self.quantity, other.quantity, abs_tol=1e-6)
+            and (self.final_read_date.year, self.final_read_date.month)
+            == (other.final_read_date.year, other.final_read_date.month)
+        )
 
     def as_data(self) -> dict[str, str]:
         return {
@@ -210,16 +233,37 @@ class GEConnection:
 
         wb.close()
 
+    def is_uploaded(self, consumption: Consumption) -> bool:
+        """Check whether the platform already has a consumption with the
+        same unit, quantity and month.
+
+        Raises:
+            MissingDatesError: When the final read date is missing.
+        """
+        if consumption.final_read_date is None:
+            raise MissingDatesError()
+
+        year = consumption.final_read_date.year
+
+        return any(
+            consumption.is_duplicate_of(c)
+            for c in self.get_consumptions(consumption.unit_id, year)
+        )
+
     def push_consumption(self, consumption: Consumption) -> bool:
         """Post a consumption to Gestiona Energía.
 
         Raises:
             MissingDatesError: When a read date is missing.
+            AlreadyUploadedError: When the platform already has it.
         """
         if consumption.initial_read_date is None or consumption.final_read_date is None:
             raise MissingDatesError()
 
         self.raise_invalid_session()
+
+        if self.is_uploaded(consumption):
+            raise AlreadyUploadedError()
 
         headers = {"Authorization": f"Bearer {self.token.key}"}
         parts = consumption.as_multipart()
@@ -270,6 +314,66 @@ class GEConnection:
                 )
 
             i += 1
+
+
+@dataclass
+class ReceiptCheck:
+    receipt: SuralisReceipt
+    unit: Unit | None
+    uploaded: bool | None  # None when the receipt has no unit
+
+
+def check_receipts(
+    conn: GEConnection, db: Database, unit: int | str | None = None
+) -> list[ReceiptCheck]:
+    """Check which receipts are already uploaded to the platform.
+
+    Receipts of a unit sharing the same read dates are summed before
+    comparing, as they are uploaded as a single consumption.
+
+    Args:
+        unit: ID or name of the unit to filter the receipts.
+    """
+    conn.raise_invalid_session()
+
+    entries: list[tuple[SuralisReceipt, Unit | None, tuple | None]] = []
+    totals: dict[tuple, float] = {}
+
+    for receipt in db.get_receipts(unit):
+        receipt_unit = db.get_receipt_unit(receipt)
+        key = None
+
+        if receipt_unit is not None:
+            key = (receipt_unit.id, receipt.previous_read, receipt.actual_read)
+            totals[key] = totals.get(key, 0.0) + receipt.used
+
+        entries.append((receipt, receipt_unit, key))
+
+    remote: dict[tuple[int, int], list[Consumption]] = {}
+    uploaded: dict[tuple, bool] = {}
+    results: list[ReceiptCheck] = []
+
+    for receipt, receipt_unit, key in entries:
+        if receipt_unit is None or key is None:
+            results.append(ReceiptCheck(receipt, None, None))
+            continue
+
+        if key not in uploaded:
+            consumption = Consumption(
+                receipt_unit.id, receipt.previous_read, receipt.actual_read, totals[key]
+            )
+            year = receipt.actual_read.year
+            if (receipt_unit.id, year) not in remote:
+                remote[receipt_unit.id, year] = list(
+                    conn.get_consumptions(receipt_unit.id, year)
+                )
+            uploaded[key] = any(
+                consumption.is_duplicate_of(c) for c in remote[receipt_unit.id, year]
+            )
+
+        results.append(ReceiptCheck(receipt, receipt_unit, uploaded[key]))
+
+    return results
 
 
 def pull_units(conn: GEConnection, db: Database) -> int:

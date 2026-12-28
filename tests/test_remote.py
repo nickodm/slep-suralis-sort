@@ -6,6 +6,7 @@ import requests
 from suralis_sort.core.db import Database
 from suralis_sort.core.models import Unit
 from suralis_sort.core.remote import (
+    AlreadyUploadedError,
     Consumption,
     GEConnection,
     MissingDatesError,
@@ -66,3 +67,43 @@ def test_push_without_dates_is_rejected(monkeypatch, dates: tuple) -> None:
 
     with pytest.raises(MissingDatesError):
         GEConnection().push_consumption(Consumption(1, *dates, quantity=1.0))
+
+
+def _remote_consumptions(monkeypatch, remote: list[Consumption]) -> None:
+    monkeypatch.setattr(GEConnection, "raise_invalid_session", lambda self: None)
+    monkeypatch.setattr(
+        GEConnection, "get_consumptions", lambda self, unit, year: iter(remote)
+    )
+
+
+@pytest.mark.parametrize(
+    ("remote_date", "quantity", "expected"),
+    [
+        (datetime(2025, 3, 5), 10.0, True),  # same month and quantity
+        (datetime(2025, 4, 5), 10.0, False),  # other month
+        (datetime(2025, 3, 5), 11.0, False),  # other quantity
+        (None, 10.0, False),
+    ],
+)
+def test_is_uploaded(monkeypatch, remote_date, quantity, expected) -> None:
+    remote = Consumption(1, None, remote_date, quantity, id=7)
+    _remote_consumptions(monkeypatch, [remote])
+    local = Consumption(1, datetime(2025, 2, 1), datetime(2025, 3, 28), 10.0)
+
+    assert GEConnection().is_uploaded(local) is (expected and quantity == 10.0)
+
+
+def test_push_duplicate_is_rejected(monkeypatch) -> None:
+    _remote_consumptions(
+        monkeypatch, [Consumption(1, None, datetime(2025, 3, 5), 10.0, id=7)]
+    )
+
+    def post(*args, **kw):
+        pytest.fail("nothing must be sent")
+
+    monkeypatch.setattr(requests, "post", post)
+
+    with pytest.raises(AlreadyUploadedError):
+        GEConnection().push_consumption(
+            Consumption(1, datetime(2025, 2, 1), datetime(2025, 3, 28), 10.0)
+        )

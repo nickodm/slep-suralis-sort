@@ -11,7 +11,13 @@ import requests
 from keyring.errors import KeyringError
 
 from suralis_sort.core.db import get_db
-from suralis_sort.core.remote import GEConnection, GEConnectionError, pull_units
+from suralis_sort.core.remote import (
+    GEConnection,
+    GEConnectionError,
+    ReceiptCheck,
+    check_receipts,
+    pull_units,
+)
 from suralis_sort.gui.tabs.base import Tab
 from suralis_sort.gui.widgets import fill, make_tree
 
@@ -23,10 +29,17 @@ def _format_date(value: datetime | None) -> str:
     return "Sin fecha" if value is None else value.strftime("%d-%m-%Y")
 
 
+SHOW_ALL = "Todas"
+SHOW_PENDING = "Pendientes"
+SHOW_UPLOADED = "Subidas"
+SHOW_NO_UNIT = "Sin unidad"
+
+
 class RemoteTab(Tab):
     def __init__(self, parent: tk.Misc, app: "App") -> None:
         super().__init__(parent, app, padding=12)
         self.units: dict[str, int] = {}
+        self.checks: list[ReceiptCheck] = []
 
         session = ttk.LabelFrame(self, text="Sesión", padding=8)
         session.pack(fill="x", pady=(0, 8))
@@ -58,7 +71,7 @@ class RemoteTab(Tab):
         )
 
         cons = ttk.LabelFrame(self, text="Consumos", padding=8)
-        cons.pack(fill="both", expand=True)
+        cons.pack(fill="both", expand=True, pady=(0, 8))
         bar = ttk.Frame(cons)
         bar.pack(fill="x", pady=(0, 6))
         ttk.Label(bar, text="Unidad:").pack(side="left")
@@ -76,11 +89,51 @@ class RemoteTab(Tab):
             height=6,
         )
 
+        rec = ttk.LabelFrame(self, text="Verificar facturas", padding=8)
+        rec.pack(fill="both", expand=True)
+        rbar = ttk.Frame(rec)
+        rbar.pack(fill="x", pady=(0, 6))
+        ttk.Button(rbar, text="Verificar", command=self.check).pack(side="left")
+        ttk.Label(rbar, text="Unidad:").pack(side="left", padx=(12, 0))
+        self.check_unit = ttk.Combobox(rbar, state="readonly", width=35)
+        self.check_unit.pack(side="left", padx=4)
+        ttk.Label(rbar, text="Mostrar:").pack(side="left")
+        self.show = ttk.Combobox(
+            rbar,
+            state="readonly",
+            width=12,
+            values=[SHOW_ALL, SHOW_PENDING, SHOW_UPLOADED, SHOW_NO_UNIT],
+        )
+        self.show.set(SHOW_PENDING)
+        self.show.pack(side="left", padx=4)
+        self.show.bind("<<ComboboxSelected>>", lambda _e: self._show_checks())
+
+        self.check_tree = make_tree(
+            rec,
+            [
+                ("N° Factura", 100),
+                ("Unidad", 220),
+                ("Lectura Anterior", 110),
+                ("Lectura Actual", 110),
+                ("Consumo (m3)", 90),
+                ("Estado", 90),
+            ],
+            height=8,
+        )
+        self.check_tree.tag_configure("pending", background="#fde2e2", foreground="#9b1c1c")
+        self.check_tree.tag_configure("uploaded", background="#e1f4e4", foreground="#1b6b2a")
+        self.check_tree.tag_configure("no_unit", background="#eeeeee", foreground="#666666")
+        self.check_var = tk.StringVar()
+        ttk.Label(rec, textvariable=self.check_var).pack(anchor="w", pady=(4, 0))
+
     def refresh(self) -> None:
         with get_db() as db:
             # Unit names may repeat, so the ID is part of the label.
             self.units = {f"{u.id} - {u.name}": u.id for u in db.get_units()}
         self.unit["values"] = list(self.units)
+        self.check_unit["values"] = [SHOW_ALL, *self.units]
+        if self.check_unit.get() not in self.check_unit["values"]:
+            self.check_unit.set(SHOW_ALL)
         self._show_status()
 
     def _show_status(self) -> None:
@@ -182,3 +235,59 @@ class RemoteTab(Tab):
         )
         if not consumptions:
             messagebox.showinfo("Consumos", "No hay consumos registrados.")
+
+    def check(self) -> None:
+        selected = self.check_unit.get()
+        unit_id = self.units.get(selected)  # None for "Todas"
+
+        with self._connecting() as conn, get_db() as db:
+            self.checks = check_receipts(conn, db, unit_id)
+
+        self._show_checks()
+
+    def _show_checks(self) -> None:
+        pending = sum(1 for c in self.checks if c.unit and not c.uploaded)
+        uploaded = sum(1 for c in self.checks if c.uploaded)
+        no_unit = sum(1 for c in self.checks if c.unit is None)
+
+        wanted = self.show.get()
+        rows = []
+
+        for c in self.checks:
+            if c.unit is None:
+                tag, state = "no_unit", "Sin unidad"
+            elif c.uploaded:
+                tag, state = "uploaded", "Subida"
+            else:
+                tag, state = "pending", "Pendiente"
+
+            if wanted != SHOW_ALL and wanted != {
+                "pending": SHOW_PENDING,
+                "uploaded": SHOW_UPLOADED,
+                "no_unit": SHOW_NO_UNIT,
+            }[tag]:
+                continue
+
+            r = c.receipt
+            rows.append(
+                (
+                    (
+                        r.receipt_number,
+                        c.unit.name if c.unit else "—",
+                        _format_date(r.previous_read),
+                        _format_date(r.actual_read),
+                        f"{r.used:n}",
+                        state,
+                    ),
+                    tag,
+                )
+            )
+
+        self.check_tree.delete(*self.check_tree.get_children())
+        for values, tag in rows:
+            self.check_tree.insert("", "end", values=values, tags=(tag,))
+
+        self.check_var.set(
+            f"Pendientes: {pending} · Subidas: {uploaded} · Sin unidad: {no_unit}"
+            f" · Mostrando: {len(rows)}"
+        )

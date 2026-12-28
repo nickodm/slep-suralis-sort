@@ -6,7 +6,8 @@ from suralis_sort.cli.commands.unit import print_units
 from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
 from suralis_sort.core.db import get_db
-from suralis_sort.core.remote import GEConnection, pull_units
+from suralis_sort.cli.parser import int_or_str
+from suralis_sort.core.remote import GEConnection, check_receipts, pull_units
 
 PLATFORM_NAME = "Gestiona Energía"
 
@@ -87,6 +88,30 @@ def _configure(parser: ArgumentParser) -> None:
         help="Año de gestión (por defecto, el año en curso)",
         type=int,
         default=date.today().year,
+    )
+
+    p_c_check = subp_c.add_parser(
+        "check",
+        aliases=("k",),
+        help="Verifica si las facturas ya están subidas",
+        description=f"Indica, por cada factura de la base de datos, si su consumo "
+        f"ya está subido a {PLATFORM_NAME} (misma unidad, cantidad y mes de "
+        "lectura final). Las facturas de una unidad con el mismo período se "
+        "suman, como al subirlas.",
+    )
+
+    p_c_check.add_argument(
+        "-u",
+        "--unit",
+        help="ID o nombre de la unidad para filtrar las facturas",
+        type=int_or_str,
+    )
+
+    p_c_check.add_argument(
+        "-p",
+        "--pending",
+        help="Muestra solo las facturas que no están subidas",
+        action="store_true",
     )
 
 
@@ -185,8 +210,40 @@ def cmd_consumption(subcmd2: str, parsed_args: Namespace) -> int:
 
             return 0
 
+        case "check" | "k":
+            return _check_receipts(parsed_args.unit, parsed_args.pending)
+
         case _:
             return 1
+
+
+def _check_receipts(unit_arg: int | str | None, only_pending: bool) -> int:
+    """Print, for each receipt, whether its consumption is uploaded."""
+    conn = GEConnection()
+
+    with get_db() as db:
+        checks = check_receipts(conn, db, unit_arg)
+
+    pending = 0
+
+    for check in checks:
+        receipt, unit = check.receipt, check.unit
+        label = f"Factura N°{receipt.receipt_number}"
+
+        if unit is None:
+            eprint(f"{label}: sin unidad asociada.")
+            continue
+
+        month = receipt.actual_read.strftime("%m-%Y")
+        if check.uploaded:
+            if not only_pending:
+                print(f"{label} ({unit.name}, {month}): [green]subida[/]")
+        else:
+            print(f"{label} ({unit.name}, {month}): [red]no subida[/]")
+            pending += 1
+
+    print(f"Facturas no subidas: {pending} de {len(checks)}")
+    return 0
 
 
 @command(
