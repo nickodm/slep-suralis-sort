@@ -13,6 +13,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   `r l` para `receipt list` (ver `--help`).
 - Listar, modificar y eliminar clientes y medidores, en la CLI (`client` y
   `meter`) y en la interfaz gráfica.
+- Plantilla, exportación e importación en Excel de los números de cliente y de
+  medidor (`client template`, `client export` y `client import`).
 
 ### Cambiado
 

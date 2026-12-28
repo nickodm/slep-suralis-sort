@@ -4,6 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from typing import cast
 
 from suralis_sort.core.db import get_db
 
@@ -73,19 +74,21 @@ def save_xlsx(
         return None
 
     from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.worksheet import Worksheet
 
     wb = Workbook()
-    ws = wb.active
+    ws = cast(Worksheet, wb.active)
     ws.title = title
     ws.append(headers)
     for row in rows:
         ws.append(row)
 
-    for column in ws.columns:
+    for i, column in enumerate(ws.columns, 1):
         if column[0].value in date_columns:
             for cell in column[1:]:
                 cell.number_format = "DD-MM-YYYY"
-        ws.column_dimensions[column[0].column_letter].width = (
+        ws.column_dimensions[get_column_letter(i)].width = (
             max(len(str(c.value or "")) for c in column) + 2
         )
 

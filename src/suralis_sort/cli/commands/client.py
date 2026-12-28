@@ -2,11 +2,13 @@
 
 from argparse import ArgumentParser, Namespace
 from collections import Counter
+from pathlib import Path
 
 from rich.table import Table
 
 from suralis_sort.cli.console import print
 from suralis_sort.cli.parser import command, int_or_str
+from suralis_sort.core.client_sheet import import_sheet, write_sheet
 from suralis_sort.core.db import Database, get_db
 from suralis_sort.core.models import Client, Unit
 
@@ -48,6 +50,22 @@ def _configure_client(parser: ArgumentParser) -> None:
         description="Elimina un cliente que no tenga medidores.",
     )
     p_delete.add_argument("-n", "--number", help="Número de cliente", required=True)
+
+    for name, help_ in (
+        ("export", "Exporta clientes y medidores a Excel"),
+        ("template", "Genera una plantilla de Excel para rellenar"),
+    ):
+        p_sheet = subp_clients.add_parser(name, help=help_, description=help_)
+        p_sheet.add_argument(
+            "-o", "--output", help="Archivo .xlsx", required=True, type=Path
+        )
+
+    p_import = subp_clients.add_parser(
+        "import",
+        help="Importa clientes y medidores desde Excel",
+        description="Agrega los clientes y medidores que faltan. No borra ni modifica.",
+    )
+    p_import.add_argument("file", help="Archivo .xlsx", type=Path)
 
 
 def _find_unit(db: Database, unit_arg: int | str) -> Unit:
@@ -110,6 +128,23 @@ def cmd_delete(number: str) -> int:
     return 0
 
 
+def cmd_export(output: Path, template: bool) -> int:
+    with get_db() as db:
+        rows = write_sheet(db, output, template)
+
+    detail = "Plantilla guardada" if template else f"{rows} filas exportadas"
+    print(f"{detail} en {output}", markup=False)
+    return 0
+
+
+def cmd_import(file: Path) -> int:
+    with get_db() as db:
+        report = import_sheet(db, file)
+
+    print(report.as_text(), markup=False)
+    return 1 if report.problems else 0
+
+
 @command(
     "client",
     _configure_client,
@@ -135,6 +170,12 @@ def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
 
         case "delete" | "d":
             return cmd_delete(parsed_args.number)
+
+        case "export" | "template":
+            return cmd_export(parsed_args.output, parsed_args.subcmd == "template")
+
+        case "import":
+            return cmd_import(parsed_args.file)
 
         case _:
             argparser.print_help()

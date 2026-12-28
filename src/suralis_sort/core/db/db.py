@@ -13,13 +13,23 @@ from suralis_sort.core.errors import SuralisSortError
 from suralis_sort.core.models import COMPANY_ID, Client, Commune, Meter, Unit
 from suralis_sort.core.parser import SuralisReceipt
 
-def _check_number(number: str) -> str:
+def check_number(number: str) -> str:
     number = number.strip()
 
     if not (number.isascii() and number.isdigit()):
         raise InvalidNumberError(number)
 
     return number
+
+
+def check_meter_number(number: str) -> str:
+    # The receipt parser drops leading zeros, so stored numbers must too.
+    stripped = check_number(number).lstrip("0")
+
+    if not stripped:
+        raise InvalidNumberError(number)
+
+    return stripped
 
 
 @dataclass
@@ -179,7 +189,7 @@ class Database:
     ############
 
     def add_client(self, client: Client) -> None:
-        client.number = _check_number(client.number)
+        client.number = check_number(client.number)
 
         try:
             cursor = self._conn.execute(
@@ -230,7 +240,7 @@ class Database:
 
     def update_client(self, client: Client) -> None:
         """Save the number and unit of a client. Its receipts follow it."""
-        client.number = _check_number(client.number)
+        client.number = check_number(client.number)
 
         try:
             self._conn.execute(
@@ -263,8 +273,7 @@ class Database:
     ###########
 
     def add_meter(self, meter: Meter) -> None:
-        # The receipt parser drops leading zeros, so stored numbers must too.
-        meter.number = _check_number(meter.number).lstrip("0")
+        meter.number = check_meter_number(meter.number)
 
         try:
             cursor = self._conn.execute(
@@ -300,7 +309,7 @@ class Database:
 
     def update_meter(self, meter: Meter) -> None:
         """Save the number and client of a meter. Its receipts follow it."""
-        meter.number = _check_number(meter.number).lstrip("0")
+        meter.number = check_meter_number(meter.number)
 
         try:
             self._conn.execute(

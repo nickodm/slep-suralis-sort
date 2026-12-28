@@ -3,9 +3,11 @@
 import tkinter as tk
 from collections import Counter
 from collections.abc import Callable
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING
 
+from suralis_sort.core.client_sheet import import_sheet, write_sheet
 from suralis_sort.core.db import get_db
 from suralis_sort.core.models import Client, Meter
 from suralis_sort.gui.tabs.base import Tab
@@ -45,6 +47,15 @@ class ClientsMetersTab(Tab):
     def __init__(self, parent: tk.Misc, app: "App") -> None:
         super().__init__(parent, app, padding=12)
         self.units: dict[str, int] = {}
+
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6))
+        for text, action in (
+            ("Importar Excel…", self.import_excel),
+            ("Exportar a Excel…", self.export_excel),
+            ("Guardar plantilla…", self.save_template),
+        ):
+            ttk.Button(bar, text=text, command=action).pack(side="left", padx=(0, 4))
 
         nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True, pady=(0, 8))
@@ -113,6 +124,37 @@ class ClientsMetersTab(Tab):
                 for c in [by_id[m.client_id]]
             ],
         )
+
+    def export_excel(self) -> None:
+        self._write_excel("clientes.xlsx", template=False)
+
+    def save_template(self) -> None:
+        self._write_excel("plantilla-clientes.xlsx", template=True)
+
+    def _write_excel(self, name: str, template: bool) -> None:
+        path = filedialog.asksaveasfilename(
+            initialfile=name,
+            defaultextension=".xlsx",
+            filetypes=[("Excel", "*.xlsx")],
+        )
+        if not path:
+            return
+
+        with get_db() as db:
+            write_sheet(db, Path(path), template)
+
+        self.log.write(f"Archivo guardado en {path}", "ok")
+
+    def import_excel(self) -> None:
+        path = filedialog.askopenfilename(filetypes=[("Excel", "*.xlsx")])
+        if not path:
+            return
+
+        with get_db() as db:
+            report = import_sheet(db, Path(path))
+
+        self.log.write(report.as_text(), "error" if report.problems else "ok")
+        self.app.refresh_all()
 
     def _on_client_selected(self, _event: tk.Event) -> None:
         if not self.cn_tree.selection():

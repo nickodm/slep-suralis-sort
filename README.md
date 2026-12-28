@@ -90,6 +90,9 @@ suralis-sort client delete -n 1240736            # solo si no tiene medidores
 suralis-sort meter list                          # muestra los medidores
 suralis-sort meter update -n 123456 -c 1240736 -N 123457 -C 1240737
 suralis-sort meter delete -n 123456 -c 1240736   # solo si no tiene facturas
+suralis-sort client template -o plantilla.xlsx   # plantilla vacía para rellenar
+suralis-sort client export -o clientes.xlsx      # clientes y medidores registrados
+suralis-sort client import clientes.xlsx         # agrega lo que falta, sin borrar ni modificar
 ```
 
 Los comandos más usados tienen alias de una letra (ver `--help`), por ejemplo

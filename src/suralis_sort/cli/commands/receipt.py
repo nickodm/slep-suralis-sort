@@ -3,6 +3,7 @@
 import locale
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
+from typing import cast
 
 from rich.prompt import Prompt
 from rich.table import Table
@@ -263,9 +264,11 @@ def cmd_summary(output: Path | None = None) -> int:
             return 1
 
         from openpyxl import Workbook
+        from openpyxl.utils import get_column_letter
+        from openpyxl.worksheet.worksheet import Worksheet
 
         wb = Workbook()
-        ws = wb.active
+        ws = cast(Worksheet, wb.active)
         ws.title = "Resumen"
         ws.append([col.header for col in table.columns])
 
@@ -287,8 +290,8 @@ def cmd_summary(output: Path | None = None) -> int:
     print(table)
 
     if output is not None:
-        for column in ws.columns:
-            ws.column_dimensions[column[0].column_letter].width = (
+        for i, column in enumerate(ws.columns, 1):
+            ws.column_dimensions[get_column_letter(i)].width = (
                 max(len(str(c.value or "")) for c in column) + 2
             )
         try:
@@ -357,9 +360,11 @@ def cmd_period(unit_arg: int | str | None = None, output: Path | None = None) ->
 
     if output is not None:
         from openpyxl import Workbook
+        from openpyxl.utils import get_column_letter
+        from openpyxl.worksheet.worksheet import Worksheet
 
         wb = Workbook()
-        ws = wb.active
+        ws = cast(Worksheet, wb.active)
         ws.title = "Resumen por período"
         ws.append(headers)
         for xlsx_row in xlsx_rows:
@@ -368,8 +373,8 @@ def cmd_period(unit_arg: int | str | None = None, output: Path | None = None) ->
         for cell in ws["C"][1:] + ws["D"][1:]:
             cell.number_format = "DD-MM-YYYY"
 
-        for column in ws.columns:
-            ws.column_dimensions[column[0].column_letter].width = (
+        for i, column in enumerate(ws.columns, 1):
+            ws.column_dimensions[get_column_letter(i)].width = (
                 max(len(str(c.value or "")) for c in column) + 2
             )
 
