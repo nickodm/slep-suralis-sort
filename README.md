@@ -15,6 +15,7 @@ a Excel.
 - Lista y resume las facturas por unidad y por período, con exportación a
   Excel (`.xlsx`).
 - Gestiona unidades, números de cliente y medidores.
+- Carga las unidades y consulta los consumos desde Gestiona Energía.
 - Exporta e importa la base de datos junto con las boletas guardadas (ZIP).
 - Incluye una interfaz gráfica con las mismas funciones que la línea de comandos.
 
@@ -97,6 +98,30 @@ suralis-sort client import clientes.xlsx         # agrega lo que falta, sin borr
 
 Los comandos más usados tienen alias de una letra (ver `--help`), por ejemplo
 `suralis-sort r l` equivale a `suralis-sort receipt list`.
+
+### Gestiona Energía (`remote`)
+
+Conexión con la plataforma
+[Gestiona Energía](https://gestionaenergia.minenergia.cl). Disponible solo en la
+línea de comandos.
+
+| Comando | Descripción |
+| --- | --- |
+| `remote unit list` | Lista las unidades registradas en la plataforma. |
+| `remote unit pull` | Carga esas unidades en la base de datos, y actualiza las que ya existan. |
+| `remote login CORREO` | Inicia sesión (pide la contraseña). |
+| `remote status` | Muestra el estado de la sesión. |
+| `remote logout` | Cierra la sesión. |
+| `remote consumptions list -u ID [-y AÑO]` | Lista los consumos de agua de una unidad (por defecto, del año en curso). |
+
+Las unidades se pueden listar y cargar sin iniciar sesión; los consumos
+requieren una sesión activa. El acceso se guarda en el llavero del sistema.
+
+En una instalación nueva no hay unidades: cárgalas antes de registrar clientes.
+
+```sh
+suralis-sort remote unit pull
+```
 
 ### Respaldo (`export` / `import`)
 
