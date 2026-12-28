@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+
+- Alias de una letra para los comandos más usados de la CLI, por ejemplo
+  `r l` para `receipt list` (ver `--help`).
+
+### Cambiado
+
+- El comando `client-number` ahora se llama `client` (alias `c`).
+
 ## [0.4.1] - 2026-12-26
 
 ### Corregido

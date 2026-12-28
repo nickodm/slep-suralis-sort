@@ -22,7 +22,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
     subp_receipt = parser.add_subparsers(dest="subcmd")
 
     p_receipt_add = subp_receipt.add_parser(
-        "add", help="Agrega una boleta a la base de datos"
+        "add", aliases=("a",), help="Agrega una boleta a la base de datos"
     )
 
     p_receipt_add_source = p_receipt_add.add_mutually_exclusive_group(required=True)
@@ -46,7 +46,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
     )
 
     p_receipt_read = subp_receipt.add_parser(
-        "read", help="Lee una factura e imprime sus datos"
+        "read", aliases=("r",), help="Lee una factura e imprime sus datos"
     )
 
     p_receipt_read.add_argument(
@@ -57,7 +57,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
     p_receipt_read.add_argument("source", help="Archivo PDF de la factura")
 
     p_receipt_list = subp_receipt.add_parser(
-        "list", help="Lista todas las facturas en la base de datos"
+        "list", aliases=("l",), help="Lista todas las facturas en la base de datos"
     )
 
     p_receipt_list.add_argument(
@@ -69,6 +69,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
 
     p_summary = subp_receipt.add_parser(
         "summary",
+        aliases=("s",),
         help="Resume las facturas registradas",
         description="Genera un resumen de las facturas registradas",
     )
@@ -83,6 +84,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
 
     p_period = subp_receipt.add_parser(
         "period",
+        aliases=("p",),
         help="Resume las facturas por unidad y período",
         description="Suma las facturas de cada unidad que comparten el mismo "
         "período (lectura anterior y actual), sin importar el N° de cliente.",
@@ -406,27 +408,29 @@ def cmd_drop() -> int:
     return 0
 
 
-@command("receipt", _configure_receipt, help="Gestiona facturas de agua")
+@command(
+    "receipt", _configure_receipt, aliases=("r",), help="Gestiona facturas de agua"
+)
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
-        case "add":
+        case "add" | "a":
             pdf_path: Path | None = parsed_args.pdf_path
             dir_path: Path | None = parsed_args.dir_path
             return cmd_add(pdf_path, dir_path)
 
-        case "read":
+        case "read" | "r":
             source = parsed_args.source
             raw_dict = parsed_args.raw_dict
             return cmd_read(source, raw_dict)
 
-        case "list":
+        case "list" | "l":
             unit_arg = parsed_args.unit
             return cmd_list(unit_arg)
 
-        case "summary":
+        case "summary" | "s":
             return cmd_summary(parsed_args.output)
 
-        case "period":
+        case "period" | "p":
             return cmd_period(parsed_args.unit, parsed_args.output)
 
         case "drop":

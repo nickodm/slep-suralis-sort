@@ -6,7 +6,7 @@
 from suralis_sort.cli.commands import (
     receipt,
     unit,
-    client_number,
+    client,
     meter,
     data,
     config,

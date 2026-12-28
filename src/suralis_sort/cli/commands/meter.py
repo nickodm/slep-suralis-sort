@@ -12,6 +12,7 @@ def _configure_meter(parser: ArgumentParser) -> None:
 
     p_meters_add = subp_meters.add_parser(
         "add",
+        aliases=("a",),
         help="Agrega un medidor",
         description="Agrega un medidor a la base de datos",
     )
@@ -34,12 +35,13 @@ def cmd_add(number: str, client_number: str) -> int:
 @command(
     "meter",
     _configure_meter,
+    aliases=("m",),
     help="Gestiona los medidores",
     description="Gestiona los medidores en la base de datos",
 )
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
-        case "add":
+        case "add" | "a":
             return cmd_add(parsed_args.number, parsed_args.client)
 
         case _:

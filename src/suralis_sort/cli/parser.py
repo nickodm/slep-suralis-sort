@@ -6,10 +6,10 @@ from collections.abc import Callable
 Configure = Callable[[ArgumentParser], None]
 Handler = Callable[[ArgumentParser, Namespace], int]
 
-_commands: list[tuple[str, Configure, Handler, dict[str, str]]] = []
+_commands: list[tuple[str, Configure, Handler, dict[str, object]]] = []
 
 
-def command(name: str, configure: Configure, **kwargs: str):
+def command(name: str, configure: Configure, **kwargs: object):
     """Registers the decorated function as the handler of a command.
 
     Args:

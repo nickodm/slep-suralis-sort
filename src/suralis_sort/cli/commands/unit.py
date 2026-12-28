@@ -14,7 +14,7 @@ from suralis_sort.core.models import Unit
 def _configure_unit(parser: ArgumentParser) -> None:
     subp_units = parser.add_subparsers(dest="subcmd")
 
-    subp_units.add_parser("list", help="Muestra todas las unidades")
+    subp_units.add_parser("list", aliases=("l",), help="Muestra todas las unidades")
 
 
 def cmd_list() -> int:
@@ -40,10 +40,10 @@ def print_units(units: Iterable[Unit]) -> None:
     print(f"=== Total unidades: {table.row_count}")
 
 
-@command("unit", _configure_unit, help="Gestiona las unidades")
+@command("unit", _configure_unit, aliases=("u",), help="Gestiona las unidades")
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
-        case "list":
+        case "list" | "l":
             return cmd_list()
 
         case _:

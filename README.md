@@ -82,9 +82,12 @@ Excel desde sus pestañas.
 
 ```sh
 suralis-sort unit list                           # muestra todas las unidades
-suralis-sort client-number add -n 1240736 -u UNIDAD   # asocia un N° de cliente a una unidad
+suralis-sort client add -n 1240736 -u UNIDAD   # asocia un N° de cliente a una unidad
 suralis-sort meter add -n 123456 -c 1240736           # asocia un medidor a un N° de cliente
 ```
+
+Los comandos más usados tienen alias de una letra (ver `--help`), por ejemplo
+`suralis-sort r l` equivale a `suralis-sort receipt list`.
 
 ### Respaldo (`export` / `import`)
 

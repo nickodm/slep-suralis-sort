@@ -31,6 +31,7 @@ def _configure(parser: ArgumentParser) -> None:
 
     subp.add_parser(
         "status",
+        aliases=("s",),
         help="Muestra el estado de la conexión",
         description=f"Muestra el estado de la conexión con {PLATFORM_NAME}",
     )
@@ -39,6 +40,7 @@ def _configure(parser: ArgumentParser) -> None:
 
     p_unit = subp.add_parser(
         "unit",
+        aliases=("u",),
         help="Gestiona unidades",
         description=f"Gestiona unidades en {PLATFORM_NAME}",
     )
@@ -47,12 +49,14 @@ def _configure(parser: ArgumentParser) -> None:
 
     subp_unit.add_parser(
         "pull",
+        aliases=("p",),
         help="Carga las unidades registradas a la base de datos",
         description=f"Carga las unidades registradas en {PLATFORM_NAME} a la base de datos",
     )
 
     subp_unit.add_parser(
         "list",
+        aliases=("l",),
         help="Lista las unidades registradas",
         description=f"Lista las unidades registradas en {PLATFORM_NAME}",
     )
@@ -132,7 +136,7 @@ def cmd_status() -> int:
 
 def cmd_unit(subcmd2: str) -> int:
     match subcmd2:
-        case "pull":
+        case "pull" | "p":
             conn = GEConnection()
 
             counter = 0
@@ -148,7 +152,7 @@ def cmd_unit(subcmd2: str) -> int:
 
             return 0
 
-        case "list":
+        case "list" | "l":
             conn = GEConnection()
 
             with get_db() as db:
@@ -164,7 +168,7 @@ def cmd_unit(subcmd2: str) -> int:
 
 def cmd_consumption(subcmd2: str, parsed_args: Namespace) -> int:
     match subcmd2:
-        case "list":
+        case "list" | "l":
             unit: int = parsed_args.unit
             year: int = parsed_args.year
 
@@ -199,13 +203,13 @@ def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
         case "logout":
             return cmd_logout()
 
-        case "status":
+        case "status" | "s":
             return cmd_status()
 
-        case "unit":
+        case "unit" | "u":
             return cmd_unit(parsed_args.subcmd2)
 
-        case "consumption" | "c":
+        case "consumptions" | "c":
             return cmd_consumption(parsed_args.subcmd2, parsed_args)
 
         case _:

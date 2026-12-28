@@ -1,4 +1,4 @@
-"""`client-number` command."""
+"""`client` command."""
 
 from argparse import ArgumentParser, Namespace
 
@@ -7,18 +7,19 @@ from suralis_sort.cli.parser import command, int_or_str
 from suralis_sort.core.db import get_db
 
 
-def _configure_client_number(parser: ArgumentParser) -> None:
-    subp_client_numbers = parser.add_subparsers(dest="subcmd")
+def _configure_client(parser: ArgumentParser) -> None:
+    subp_clients = parser.add_subparsers(dest="subcmd")
 
-    p_cn_add = subp_client_numbers.add_parser(
+    p_client_add = subp_clients.add_parser(
         "add",
+        aliases=("a",),
         help="Agrega un número de cliente",
         description="Agrega un número de cliente a la base de datos.",
     )
 
-    p_cn_add.add_argument("-n", "--number", help="Número de cliente", required=True)
+    p_client_add.add_argument("-n", "--number", help="Número de cliente", required=True)
 
-    p_cn_add.add_argument(
+    p_client_add.add_argument(
         "-u",
         "--unit",
         help="Unidad del número de cliente",
@@ -42,14 +43,15 @@ def cmd_add(number: str, unit_arg: int | str) -> int:
 
 
 @command(
-    "client-number",
-    _configure_client_number,
+    "client",
+    _configure_client,
+    aliases=("c",),
     help="Gestiona números de cliente",
     description="Gestiona números de cliente",
 )
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
-        case "add":
+        case "add" | "a":
             return cmd_add(parsed_args.number, parsed_args.unit)
 
         case _:

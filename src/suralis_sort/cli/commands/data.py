@@ -60,6 +60,7 @@ def cmd_export(output: Path | None = None) -> int:
 @command(
     "export",
     _configure_export,
+    aliases=("e",),
     help="Exporta la base de datos y las boletas",
     description="Exporta la base de datos y las boletas guardadas a un archivo ZIP.",
 )
@@ -140,6 +141,7 @@ def cmd_import(source: Path, yes: bool = False) -> int:
 @command(
     "import",
     _configure_import,
+    aliases=("i",),
     help="Importa la base de datos y las boletas desde un ZIP",
     description="Importa un ZIP creado con 'export'. REEMPLAZA la base de datos actual y agrega las boletas guardadas, sobrescribiendo las que tengan el mismo nombre.",
 )
