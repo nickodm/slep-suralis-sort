@@ -2,6 +2,7 @@ from argparse import ArgumentParser, Namespace
 from getpass import getpass
 
 from suralis_sort.cli.console import eprint, print
+from suralis_sort.cli.commands.unit import print_units
 from suralis_sort.cli.parser import command
 from suralis_sort.core.db import get_db
 from suralis_sort.core.remote import GEConnection
@@ -153,12 +154,7 @@ def cmd_unit(subcmd2: str) -> int:
             with get_db() as db:
                 communes = db.get_communes()
 
-            count = 0
-            for unit in conn.get_units(communes):
-                print(unit)
-                count += 1
-
-            print(f"Total: {count}")
+            print_units(conn.get_units(communes))
 
             return 0
 
