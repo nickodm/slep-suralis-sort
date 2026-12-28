@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+
+- Comando `shortcut` y opción **Archivo → Crear acceso directo** para agregar la
+  interfaz gráfica al menú de inicio (Windows y Linux).
+
 ## [v0.5.0] - 2026-12-27
 
 **La base de datos de la versión 0.4 o anterior no es compatible** y no se

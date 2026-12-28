@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 from suralis_sort import GITHUB
 from suralis_sort.core.db.errors import SchemaVersionError
 from suralis_sort.core.errors import ConfigError, SuralisSortError
+from suralis_sort.core.shortcut import create_shortcut
 from suralis_sort.gui.backup import export_data, import_data
 from suralis_sort.gui.tabs.base import Tab
 from suralis_sort.gui.tabs.clients_meters import ClientsMetersTab
@@ -61,6 +62,9 @@ class App(tk.Tk):
         )
         file_menu.add_separator()
         file_menu.add_command(label="Actualizar", command=self.refresh_all)
+        file_menu.add_command(
+            label="Crear acceso directo", command=self.create_shortcut
+        )
         file_menu.add_separator()
         file_menu.add_command(label="Salir", command=self.destroy)
         menubar.add_cascade(label="Archivo", menu=file_menu)
@@ -77,6 +81,10 @@ class App(tk.Tk):
         menubar.add_cascade(label="Ayuda", menu=help_menu)
 
         self.config(menu=menubar)
+
+    def create_shortcut(self) -> None:
+        path = create_shortcut()
+        messagebox.showinfo("Acceso directo", f"Acceso directo creado en {path}")
 
     def show_version(self) -> None:
         from suralis_sort import VERSION

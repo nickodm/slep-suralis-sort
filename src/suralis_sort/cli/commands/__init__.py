@@ -11,4 +11,5 @@ from suralis_sort.cli.commands import (
     data,
     config,
     remote,
+    shortcut,
 )

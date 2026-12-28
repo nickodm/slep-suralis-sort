@@ -67,6 +67,12 @@ y medidores, Gestiona Energía y configuración. Las opciones **Exportar…** e 
 respaldo están en el menú **Archivo**, y los resúmenes pueden exportarse a
 Excel desde sus pestañas.
 
+Para abrirla desde el menú de inicio, usa **Archivo → Crear acceso directo** o:
+
+```sh
+suralis-sort shortcut
+```
+
 ### Facturas (`receipt`)
 
 | Comando | Descripción |
