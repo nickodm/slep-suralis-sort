@@ -84,6 +84,12 @@ Excel desde sus pestañas.
 suralis-sort unit list                           # muestra todas las unidades
 suralis-sort client add -n 1240736 -u UNIDAD   # asocia un N° de cliente a una unidad
 suralis-sort meter add -n 123456 -c 1240736           # asocia un medidor a un N° de cliente
+suralis-sort client list                         # muestra los clientes
+suralis-sort client update -n 1240736 -N 1240737 -u UNIDAD   # cambia número y/o unidad
+suralis-sort client delete -n 1240736            # solo si no tiene medidores
+suralis-sort meter list                          # muestra los medidores
+suralis-sort meter update -n 123456 -c 1240736 -N 123457 -C 1240737
+suralis-sort meter delete -n 123456 -c 1240736   # solo si no tiene facturas
 ```
 
 Los comandos más usados tienen alias de una letra (ver `--help`), por ejemplo

@@ -10,10 +10,17 @@ from suralis_sort import data
 from suralis_sort.core.config import get_config
 from suralis_sort.core.db.errors import *
 from suralis_sort.core.errors import SuralisSortError
-from suralis_sort.core.models import Client, Commune, Unit
+from suralis_sort.core.models import COMPANY_ID, Client, Commune, Meter, Unit
 from suralis_sort.core.parser import SuralisReceipt
 
-COMPANY_ID = 1
+def _check_number(number: str) -> str:
+    number = number.strip()
+
+    if not (number.isascii() and number.isdigit()):
+        raise InvalidNumberError(number)
+
+    return number
+
 
 @dataclass
 class SummaryReceiptCountByUnit:
@@ -87,10 +94,10 @@ class Database:
         if conf.initial_date is not None and receipt.actual_read < conf.initial_date:
             raise ReceiptOutOfRangeError(receipt)
 
-        client = self.get_client_by_number(receipt.client_number)
-
-        if client is None:
-            raise UnitNotFoundError(receipt)
+        try:
+            client = self.get_client_by_number(receipt.client_number)
+        except ClientNumberNotFound as e:
+            raise UnitNotFoundError(receipt) from e
 
         meter = self._conn.execute(
             "SELECT id FROM meter WHERE client_id = ? AND number = ?",
@@ -172,77 +179,154 @@ class Database:
     ############
 
     def add_client(self, client: Client) -> None:
+        client.number = _check_number(client.number)
+
+        try:
+            cursor = self._conn.execute(
+                """INSERT INTO client(number, unit_id, company_id)
+                VALUES (?, ?, ?) RETURNING id""",
+                (client.number, client.unit_id, client.company_id),
+            )
+            client.id = cursor.fetchone()[0]
+        except sqlite3.IntegrityError as e:
+            self._raise_if_repeated_client(e, client.number)
+            raise
+
+    def get_clients(self) -> Generator[Client]:
         cursor = self._conn.execute(
-            """
-            INSERT INTO client(number, unit_id, company_id)
-            VALUES (?, ?, ?)
-            RETURNING id
-            """,
-            (client.id, client.number, client.unit_id, client.company_id),
+            """SELECT id, number, unit_id, company_id FROM client
+            WHERE company_id = ? ORDER BY unit_id, number""",
+            (COMPANY_ID,),
         )
 
-        row = cursor.fetchone()
+        for row in cursor:
+            yield Client(id=row[0], number=row[1], unit_id=row[2], company_id=row[3])
 
-        if not row:
-            cursor = self._conn.execute(
-                """
-                SELECT name FROM unit u
-                INNER JOIN client c ON u.id = c.unit_id
-                INNER JOIN company co ON co.id = c.company_id
-                WHERE co.id = ? AND c.number = ?
-                """,
-                (COMPANY_ID, client.number),
-            )
-
-            unit_name = cursor.fetchone()[0]
-
-            raise RepeatedClientError(client.number, unit_name)
-
-        id = cursor.fetchone()[0]
-
-        client.id = id
-
-    def get_client_by_number(self, number: str) -> Client | None:
-        """Return the client with this number, if registered."""
+    def get_client_by_number(self, number: str) -> Client:
         cursor = self._conn.execute(
-            """
-            SELECT
-                c.id, c.number, c.unit_id, c.company_id
-            FROM client c
-            INNER JOIN unit u ON u.id = c.unit_id
-            INNER JOIN company co ON co.id = c.company_id
-            WHERE co.id = ? AND c.number = ?
-            """,
+            """SELECT id, number, unit_id, company_id FROM client
+            WHERE company_id = ? AND number = ?""",
             (COMPANY_ID, number),
         )
 
         row = cursor.fetchone()
 
         if row is None:
-            return None
+            raise ClientNumberNotFound(number)
 
         return Client(id=row[0], number=row[1], unit_id=row[2], company_id=row[3])
+
+    def get_client_by_id(self, id: int) -> Client:
+        cursor = self._conn.execute(
+            "SELECT id, number, unit_id, company_id FROM client WHERE id = ?", (id,)
+        )
+
+        row = cursor.fetchone()
+
+        if row is None:
+            raise ClientNumberNotFound(str(id))
+
+        return Client(id=row[0], number=row[1], unit_id=row[2], company_id=row[3])
+
+    def update_client(self, client: Client) -> None:
+        """Save the number and unit of a client. Its receipts follow it."""
+        client.number = _check_number(client.number)
+
+        try:
+            self._conn.execute(
+                "UPDATE client SET number = ?, unit_id = ? WHERE id = ?",
+                (client.number, client.unit_id, client.id),
+            )
+        except sqlite3.IntegrityError as e:
+            self._raise_if_repeated_client(e, client.number)
+            raise
+
+    def delete_client(self, client: Client) -> None:
+        """Delete a client that has no meters."""
+        try:
+            self._conn.execute("DELETE FROM client WHERE id = ?", (client.id,))
+        except sqlite3.IntegrityError as e:
+            if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+                raise ClientInUseError(client.number) from e
+            raise
+
+    def _raise_if_repeated_client(
+        self, error: sqlite3.IntegrityError, number: str
+    ) -> None:
+        if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+            client = self.get_client_by_number(number)
+            unit = self.get_unit_by_id(client.unit_id)
+            raise RepeatedClientError(number, unit.name) from error
 
     ###########
     ## METER ##
     ###########
 
-    def add_meter(self, meter_number: str, client_number: str) -> None:
-        client = self.get_client_by_number(client_number)
+    def add_meter(self, meter: Meter) -> None:
+        # The receipt parser drops leading zeros, so stored numbers must too.
+        meter.number = _check_number(meter.number).lstrip("0")
 
-        if client is None:
-            raise ClientNumberNotFound(client_number)
+        try:
+            cursor = self._conn.execute(
+                "INSERT INTO meter(number, client_id) VALUES (?, ?) RETURNING id",
+                (meter.number, meter.client_id),
+            )
+            meter.id = cursor.fetchone()[0]
+        except sqlite3.IntegrityError as e:
+            self._raise_if_repeated_meter(e, meter)
+            raise
+
+    def get_meters(self) -> Generator[Meter]:
+        cursor = self._conn.execute(
+            """SELECT m.id, m.number, m.client_id FROM meter m
+            INNER JOIN client c ON c.id = m.client_id
+            WHERE c.company_id = ? ORDER BY c.unit_id, c.number, m.number""",
+            (COMPANY_ID,),
+        )
+
+        for row in cursor:
+            yield Meter(id=row[0], number=row[1], client_id=row[2])
+
+    def get_meter(self, number: str, client: Client) -> Meter:
+        row = self._conn.execute(
+            "SELECT id FROM meter WHERE client_id = ? AND number = ?",
+            (client.id, number),
+        ).fetchone()
+
+        if row is None:
+            raise MeterNotRegisteredError(number, client.number)
+
+        return Meter(id=row[0], number=number, client_id=client.id)
+
+    def update_meter(self, meter: Meter) -> None:
+        """Save the number and client of a meter. Its receipts follow it."""
+        meter.number = _check_number(meter.number).lstrip("0")
 
         try:
             self._conn.execute(
-                "INSERT INTO meter(number, client_id) VALUES (?, ?)",
-                (meter_number, client.id),
+                "UPDATE meter SET number = ?, client_id = ? WHERE id = ?",
+                (meter.number, meter.client_id, meter.id),
             )
         except sqlite3.IntegrityError as e:
-            if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
-                unit = self.get_unit_by_id(client.unit_id)
-                raise RepeatedMeterError(meter_number, client_number, unit.name)
+            self._raise_if_repeated_meter(e, meter)
             raise
+
+    def delete_meter(self, meter: Meter) -> None:
+        """Delete a meter that has no receipts."""
+        try:
+            self._conn.execute("DELETE FROM meter WHERE id = ?", (meter.id,))
+        except sqlite3.IntegrityError as e:
+            if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+                raise MeterInUseError(meter.number) from e
+            raise
+
+    def _raise_if_repeated_meter(
+        self, error: sqlite3.IntegrityError, meter: Meter
+    ) -> None:
+        if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+            client = self.get_client_by_id(meter.client_id)
+            unit = self.get_unit_by_id(client.unit_id)
+            raise RepeatedMeterError(meter.number, client.number, unit.name) from error
 
     #############
     ## COMMUNE ##

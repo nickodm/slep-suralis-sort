@@ -60,3 +60,32 @@ class RepeatedMeterError(DatabaseError):
             f'"{unit_name}" con el cliente N°{client_number}.'
         )
         super().__init__(msg)
+
+
+class InvalidNumberError(DatabaseError):
+    def __init__(self, number: str) -> None:
+        super().__init__(f'Número inválido: "{number}". Usa solo dígitos.')
+
+
+class MeterNotRegisteredError(DatabaseError):
+    def __init__(self, meter_number: str, client_number: str) -> None:
+        msg = f"El cliente N°{client_number} no tiene un medidor N°{meter_number}."
+        super().__init__(msg)
+
+
+class ClientInUseError(DatabaseError):
+    def __init__(self, client_number: str) -> None:
+        msg = (
+            f"No se puede eliminar el cliente N°{client_number}: tiene medidores "
+            "asociados. Elimínalos o muévelos primero."
+        )
+        super().__init__(msg)
+
+
+class MeterInUseError(DatabaseError):
+    def __init__(self, meter_number: str) -> None:
+        msg = (
+            f"No se puede eliminar el medidor N°{meter_number}: tiene facturas "
+            "registradas."
+        )
+        super().__init__(msg)

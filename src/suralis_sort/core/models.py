@@ -6,11 +6,14 @@ from typing import Any
 import pypdf
 
 
+COMPANY_ID = 1
+
+
 @dataclass
 class Client:
     number: str
     unit_id: int
-    company_id: int
+    company_id: int = COMPANY_ID
     id: int | None = None
 
 
@@ -18,6 +21,13 @@ class Client:
 class Commune:
     id: int
     name: str
+
+
+@dataclass
+class Meter:
+    number: str
+    client_id: int
+    id: int | None = None
 
 
 @dataclass

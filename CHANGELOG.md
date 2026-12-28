@@ -11,6 +11,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 - Alias de una letra para los comandos más usados de la CLI, por ejemplo
   `r l` para `receipt list` (ver `--help`).
+- Listar, modificar y eliminar clientes y medidores, en la CLI (`client` y
+  `meter`) y en la interfaz gráfica.
 
 ### Cambiado
 
