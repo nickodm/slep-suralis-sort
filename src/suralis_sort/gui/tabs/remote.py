@@ -3,7 +3,7 @@
 import tkinter as tk
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
@@ -17,6 +17,10 @@ from suralis_sort.gui.widgets import fill, make_tree
 
 if TYPE_CHECKING:
     from suralis_sort.gui.app import App
+
+
+def _format_date(value: datetime | None) -> str:
+    return "Sin fecha" if value is None else value.strftime("%d-%m-%Y")
 
 
 class RemoteTab(Tab):
@@ -169,8 +173,8 @@ class RemoteTab(Tab):
             self.tree,
             [
                 (
-                    c.initial_read_date.strftime("%d-%m-%Y"),
-                    c.final_read_date.strftime("%d-%m-%Y"),
+                    _format_date(c.initial_read_date),
+                    _format_date(c.final_read_date),
                     f"{c.quantity:n}",
                 )
                 for c in consumptions

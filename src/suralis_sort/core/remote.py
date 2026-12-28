@@ -28,6 +28,10 @@ def _http_date(dt: datetime) -> str:
     return format_datetime(dt.astimezone(UTC), usegmt=True)
 
 
+def _parse_date(value: str | None) -> datetime | None:
+    return None if value is None else datetime.fromisoformat(value)
+
+
 class GEConnectionError(SuralisSortError): ...
 
 
@@ -36,11 +40,18 @@ class InvalidSessionError(GEConnectionError):
         super().__init__("Sesión inválida. Por favor, inicie sesión nuevamente.")
 
 
+class MissingDatesError(GEConnectionError):
+    def __init__(self) -> None:
+        super().__init__(
+            "No se puede cargar un consumo sin fecha de lectura inicial y final."
+        )
+
+
 @dataclass
 class Consumption:
     unit_id: int
-    initial_read_date: datetime
-    final_read_date: datetime
+    initial_read_date: datetime | None  # the platform may lack the dates
+    final_read_date: datetime | None
     quantity: float
     id: int | None = None
 
@@ -200,7 +211,14 @@ class GEConnection:
         wb.close()
 
     def push_consumption(self, consumption: Consumption) -> bool:
-        """Post a consumption to Gestiona Energía."""
+        """Post a consumption to Gestiona Energía.
+
+        Raises:
+            MissingDatesError: When a read date is missing.
+        """
+        if consumption.initial_read_date is None or consumption.final_read_date is None:
+            raise MissingDatesError()
+
         self.raise_invalid_session()
 
         headers = {"Authorization": f"Bearer {self.token.key}"}
@@ -241,8 +259,8 @@ class GEConnection:
                 break
 
             for c in consumptions:
-                initial_read_date = datetime.fromisoformat(c["inicioLectura"])
-                final_read_date = datetime.fromisoformat(c["finLectura"])
+                initial_read_date = _parse_date(c["inicioLectura"])
+                final_read_date = _parse_date(c["finLectura"])
                 yield Consumption(
                     id=c["id"],
                     initial_read_date=initial_read_date,
