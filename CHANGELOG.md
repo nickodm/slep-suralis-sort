@@ -7,10 +7,22 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-28
+
 ### Agregado
 
 - Comando `shortcut` y opción **Archivo → Crear acceso directo** para agregar la
   interfaz gráfica al menú de inicio (Windows y Linux).
+- `receipt add -m/--add-meters`: agrega automáticamente los medidores no
+  registrados y los asocia al cliente de la boleta.
+- Detección de boletas ya subidas a la plataforma (misma unidad, cantidad y mes
+  de lectura final), con el comando `remote consumptions check` (y `--pending`
+  para ver solo las pendientes). La interfaz gráfica muestra el estado con
+  colores y un filtro.
+- `remote consumptions push` y botón "Subir pendientes" en la interfaz gráfica
+  para subir a la plataforma los consumos pendientes. Los consumos se agrupan
+  por unidad y período, se omiten los duplicados y los años protegidos (2025)
+  siempre piden confirmación, incluso con `--yes`.
 
 ## [v0.5.0] - 2026-12-27
 
