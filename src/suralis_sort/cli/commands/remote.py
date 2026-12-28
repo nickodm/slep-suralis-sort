@@ -1,8 +1,9 @@
 from argparse import ArgumentParser, Namespace
+from datetime import date
 from getpass import getpass
 
-from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.commands.unit import print_units
+from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
 from suralis_sort.core.db import get_db
 from suralis_sort.core.remote import GEConnection
@@ -80,7 +81,13 @@ def _configure(parser: ArgumentParser) -> None:
     )
 
     p_c_list.add_argument("-u", "--unit", help="ID de la unidad", type=int)
-    p_c_list.add_argument("-y", "--year", help="Año de gestión", type=int)
+    p_c_list.add_argument(
+        "-y",
+        "--year",
+        help="Año de gestión (por defecto, el año en curso)",
+        type=int,
+        default=date.today().year,
+    )
 
 
 def cmd_login(email: str | None) -> int:
