@@ -5,7 +5,7 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [v0.5.0] - 2026-12-27
 
 **La base de datos de la versión 0.4 o anterior no es compatible** y no se
 migra. Tampoco se pueden importar sus respaldos. Para empezar de nuevo,
