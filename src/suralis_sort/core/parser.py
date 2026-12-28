@@ -76,7 +76,7 @@ def read_text(text: str) -> SuralisReceipt | None:
 
     receipt_number = res_receipt_number.group(1)
 
-    meter_number = res_measurer_number.group(1)
+    meter_number = res_measurer_number.group(1).lstrip("0")
 
     raw = res_total_account.group(1)
     raw = raw.replace(".", "")
