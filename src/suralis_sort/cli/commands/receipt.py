@@ -16,6 +16,7 @@ from suralis_sort.core.db.errors import *
 from suralis_sort.core.errors import (
     SuralisSortError,
 )
+from suralis_sort.core.models import Meter
 from suralis_sort.core.parser import read_dir_all, read_pdf_all
 
 
@@ -44,6 +45,13 @@ def _configure_receipt(parser: ArgumentParser) -> None:
         type=Path,
         metavar="PATH",
         dest="dir_path",
+    )
+
+    p_receipt_add.add_argument(
+        "-m",
+        "--add-meters",
+        help="Agrega automáticamente los medidores no registrados",
+        action="store_true",
     )
 
     p_receipt_read = subp_receipt.add_parser(
@@ -113,7 +121,7 @@ def _configure_receipt(parser: ArgumentParser) -> None:
     )
 
 
-def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
+def cmd_add(pdf_path: Path | None, dir_path: Path | None, add_meters: bool) -> int:
     if dir_path is not None and not dir_path.is_dir():
         eprint("La ruta especificada no es un directorio.")
         return 1
@@ -133,12 +141,29 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
     repeated = 0
     no_unit = 0
     no_meter = 0
+    meters_added = 0
 
     with get_db() as db:
         for receipt in receipts:
             all += 1
             try:
-                db.add_receipt(receipt)
+                try:
+                    db.add_receipt(receipt)
+                except MeterNotFoundError:
+                    if not add_meters:
+                        raise
+
+                    client = db.get_client_by_number(receipt.client_number)
+                    assert client.id is not None
+                    meter = Meter(receipt.meter_number, client.id)
+                    db.add_meter(meter)
+                    db.add_receipt(receipt)
+                    meters_added += 1
+                    print(
+                        f"Medidor N°{meter.number} asociado al cliente "
+                        f"N°{client.number}."
+                    )
+
                 unit = db.get_receipt_unit(receipt)
 
                 if unit is None:
@@ -148,8 +173,8 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
                 no_unit += 1
                 continue
             except MeterNotFoundError as e:
-                no_meter += 1
                 eprint(e)
+                no_meter += 1
                 continue
             except RepeatedReceiptError as e:
                 repeated += 1
@@ -177,6 +202,9 @@ def cmd_add(pdf_path: Path | None, dir_path: Path | None) -> int:
 [bold red  ]Sin unidad     : {no_unit}[/]
 [bold red  ]Sin medidor    : {no_meter}[/]
 [bold blue ]Total          : {all}[/]""")
+
+    if add_meters:
+        print(f"Medidores agregados: {meters_added}")
 
     return 0 if added == all else 1
 
@@ -419,9 +447,10 @@ def cmd_drop() -> int:
 def main(argparser: ArgumentParser, parsed_args: Namespace) -> int:
     match parsed_args.subcmd:
         case "add" | "a":
+            add_meters: bool = parsed_args.add_meters
             pdf_path: Path | None = parsed_args.pdf_path
             dir_path: Path | None = parsed_args.dir_path
-            return cmd_add(pdf_path, dir_path)
+            return cmd_add(pdf_path, dir_path, add_meters)
 
         case "read" | "r":
             source = parsed_args.source
