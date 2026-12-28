@@ -7,8 +7,18 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+**La base de datos de la versión 0.4 o anterior no es compatible** y no se
+migra. Tampoco se pueden importar sus respaldos. Para empezar de nuevo,
+renombra el archivo de la base de datos (el mensaje de error indica su ruta),
+carga las unidades con `remote unit pull`, registra los números de cliente y de
+medidor, y vuelve a agregar las boletas con `receipt add -d`.
+
 ### Agregado
 
+- Comando `remote` para conectarse a Gestiona Energía: iniciar y cerrar sesión
+  (`login`, `logout`, `status`), listar las unidades o cargarlas en la base de
+  datos (`unit list`, `unit pull`) y consultar los consumos registrados
+  (`consumptions list`).
 - Alias de una letra para los comandos más usados de la CLI, por ejemplo
   `r l` para `receipt list` (ver `--help`).
 - Listar, modificar y eliminar clientes y medidores, en la CLI (`client` y
@@ -19,6 +29,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Cambiado
 
 - El comando `client-number` ahora se llama `client` (alias `c`).
+- La base de datos tiene un esquema nuevo, con comunas y proveedores.
+- Ya no vienen precargadas las unidades ni los números de cliente.
+- Al abrir una base de datos o importar un respaldo incompatible, se muestra un
+  mensaje claro y no se modifica nada.
+
+### Corregido
+
+- Las boletas cuyo número de medidor empieza con ceros ahora coinciden con el
+  medidor registrado.
 
 ## [0.4.1] - 2026-12-26
 

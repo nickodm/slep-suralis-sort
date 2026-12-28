@@ -70,13 +70,12 @@ class Database:
         if version == 0:
             self.run_ddl()
             self.run_dml()
+        elif version != self.CURRENT_VERSION:
+            path = self._conn.execute("PRAGMA database_list").fetchone()[2]
+            raise SchemaVersionError(version, path)
 
     def run_ddl(self) -> None:
-        """Create the schema in an empty database.
-
-        Raises:
-            SuralisSortError: When the database has another schema version.
-        """
+        """Create the schema in an empty database."""
         ddl = importlib.resources.read_text(data, "ddl.sql")
         self._conn.executescript(ddl)
 
@@ -534,5 +533,29 @@ class Database:
 def get_db() -> Database:
     config = get_config()
     conn = sqlite3.connect(config.db_path)
-    db = Database(conn)
-    return db
+
+    try:
+        return Database(conn)
+    except Exception:
+        conn.close()
+        raise
+
+
+def check_backup(content: bytes) -> None:
+    """Check that a database file can be used, before it replaces the current one.
+
+    Raises:
+        SuralisSortError: When it is not a database or has another schema version.
+    """
+    conn = sqlite3.connect(":memory:")
+
+    try:
+        conn.deserialize(content)
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    except sqlite3.Error as e:
+        raise SuralisSortError("El respaldo no contiene una base de datos válida.") from e
+    finally:
+        conn.close()
+
+    if version != Database.CURRENT_VERSION:
+        raise SchemaVersionError(version)

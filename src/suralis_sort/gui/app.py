@@ -5,6 +5,7 @@ import traceback
 from tkinter import messagebox, ttk
 
 from suralis_sort import GITHUB
+from suralis_sort.core.db.errors import SchemaVersionError
 from suralis_sort.core.errors import ConfigError, SuralisSortError
 from suralis_sort.gui.backup import export_data, import_data
 from suralis_sort.gui.tabs.base import Tab
@@ -104,6 +105,9 @@ class App(tk.Tk):
         for tab in self.tabs:
             try:
                 tab.refresh()
+            except SchemaVersionError as e:
+                messagebox.showerror("Error", str(e))
+                break  # Every tab would fail the same way.
             except SuralisSortError as e:
                 messagebox.showerror("Error", str(e))
 

@@ -89,3 +89,25 @@ class MeterInUseError(DatabaseError):
             "registradas."
         )
         super().__init__(msg)
+
+
+class SchemaVersionError(DatabaseError):
+    """The database was created by an incompatible version of the app."""
+
+    def __init__(self, version: int, path: str | None = None) -> None:
+        name = f'La base de datos "{path}"' if path else "La base de datos del respaldo"
+
+        if version == 1:
+            msg = f"{name} es de la versión 0.4 o anterior y no es compatible."
+        else:
+            msg = f"{name} no es compatible (esquema {version})."
+
+        if path:
+            msg += (
+                " No se ha modificado. Para empezar una base nueva, renombra ese "
+                "archivo y vuelve a abrir el programa."
+            )
+        else:
+            msg += " No se ha importado nada."
+
+        super().__init__(msg)

@@ -9,6 +9,7 @@ from rich.prompt import Prompt
 from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command
 from suralis_sort.core.config import get_config
+from suralis_sort.core.db import check_backup
 
 
 def _configure_export(parser: ArgumentParser) -> None:
@@ -98,6 +99,8 @@ def cmd_import(source: Path, yes: bool = False) -> int:
         if "database.sqlite3" not in names:
             eprint("El ZIP no contiene una base de datos (database.sqlite3).")
             return 1
+
+        check_backup(zf.read("database.sqlite3"))
 
         saves_root = conf.saves_dir.resolve()
         pdfs: list[tuple[zipfile.ZipInfo, Path]] = []

@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 from suralis_sort.core.config import get_config
+from suralis_sort.core.db import check_backup
 
 
 def export_data() -> None:
@@ -71,6 +72,8 @@ def import_data(on_done: Callable[[], None]) -> None:
                 "Error", "El ZIP no contiene una base de datos (database.sqlite3)."
             )
             return
+
+        check_backup(zf.read("database.sqlite3"))
 
         saves_root = conf.saves_dir.resolve()
         pdfs: list[tuple[zipfile.ZipInfo, Path]] = []
