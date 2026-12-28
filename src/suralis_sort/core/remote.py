@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from email.utils import format_datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Iterable, Self
+from typing import Iterable, Literal, Self
 
 import keyring
 import openpyxl as xl
@@ -23,6 +23,10 @@ APPNAME = "suralis-sort"
 API = "https://api-gestionaenergia.minenergia.cl/api"
 REPORTS = "https://reportes.minenergia.cl/2017"
 ID = "1530"
+
+# Consumptions of these years are already settled in the platform, so they
+# are never pushed without an explicit confirmation.
+PROTECTED_YEARS = frozenset({2025})
 
 
 def _http_date(dt: datetime) -> str:
@@ -89,7 +93,7 @@ class Consumption:
     def as_data(self) -> dict[str, str]:
         return {
             "divisionId": str(self.unit_id),
-            "tipoSumistroId": "1",
+            "tipoSuministroId": "1",
             "compraAgregada": "false",
             "inicioLectura": _http_date(self.initial_read_date),
             "finLectura": _http_date(self.final_read_date),
@@ -374,6 +378,63 @@ def check_receipts(
         results.append(ReceiptCheck(receipt, receipt_unit, uploaded[key]))
 
     return results
+
+
+def pending_consumptions(checks: Iterable[ReceiptCheck]) -> list[Consumption]:
+    """Build the consumptions to upload from the receipts not yet uploaded.
+
+    There is one consumption per unit and period, summing its receipts,
+    so nothing is uploaded twice.
+    """
+    totals: dict[tuple[int, datetime, datetime], float] = {}
+
+    for check in checks:
+        if check.unit is None or check.uploaded is not False:
+            continue
+
+        r = check.receipt
+        key = (check.unit.id, r.previous_read, r.actual_read)
+        totals[key] = totals.get(key, 0.0) + r.used
+
+    return [
+        Consumption(unit_id, initial, final, round(total, 6))
+        for (unit_id, initial, final), total in sorted(
+            totals.items(), key=lambda item: (item[0][0], item[0][2])
+        )
+    ]
+
+
+def is_protected(consumption: Consumption) -> bool:
+    """Whether the consumption belongs to a year that needs confirmation."""
+    final = consumption.final_read_date
+    return final is not None and final.year in PROTECTED_YEARS
+
+
+@dataclass
+class PushResult:
+    consumption: Consumption
+    status: Literal["pushed", "skipped", "failed"]
+    message: str = ""
+
+
+def push_all(
+    conn: GEConnection, consumptions: Iterable[Consumption]
+) -> Generator[PushResult]:
+    """Push each consumption, yielding the outcome of every one. A failure
+    does not stop the following pushes.
+    """
+    for c in consumptions:
+        try:
+            ok = conn.push_consumption(c)
+        except AlreadyUploadedError:
+            yield PushResult(c, "skipped", "ya estaba subido, se omite")
+        except GEConnectionError as e:
+            yield PushResult(c, "failed", str(e))
+        else:
+            if ok:
+                yield PushResult(c, "pushed")
+            else:
+                yield PushResult(c, "failed", "la plataforma no lo aceptó")
 
 
 def pull_units(conn: GEConnection, db: Database) -> int:

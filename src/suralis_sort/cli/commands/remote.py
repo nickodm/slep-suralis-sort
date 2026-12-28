@@ -2,12 +2,21 @@ from argparse import ArgumentParser, Namespace
 from datetime import date
 from getpass import getpass
 
+from rich.prompt import Prompt
+
 from suralis_sort.cli.commands.unit import print_units
 from suralis_sort.cli.console import eprint, print
-from suralis_sort.cli.parser import command
+from suralis_sort.cli.parser import command, int_or_str
 from suralis_sort.core.db import get_db
-from suralis_sort.cli.parser import int_or_str
-from suralis_sort.core.remote import GEConnection, check_receipts, pull_units
+from suralis_sort.core.remote import (
+    GEConnection,
+    PROTECTED_YEARS,
+    check_receipts,
+    is_protected,
+    pending_consumptions,
+    push_all,
+    pull_units,
+)
 
 PLATFORM_NAME = "Gestiona Energía"
 
@@ -73,6 +82,42 @@ def _configure(parser: ArgumentParser) -> None:
     )
 
     subp_c = p_c.add_subparsers(dest="subcmd2")
+
+    ## PUSH ##
+
+    p_c_push = subp_c.add_parser(
+        "push",
+        aliases=("p",),
+        help="Sube los consumos pendientes a la plataforma",
+        description=f"Sube a {PLATFORM_NAME} los consumos de las facturas que "
+        "aún no están subidas. Nunca sube un consumo que ya exista (misma "
+        "unidad, cantidad y mes).",
+    )
+
+    p_c_push_scope = p_c_push.add_mutually_exclusive_group(required=True)
+    p_c_push_scope.add_argument(
+        "-u",
+        "--unit",
+        help="ID o nombre de la unidad cuyos consumos pendientes se suben",
+        type=int_or_str,
+    )
+    p_c_push_scope.add_argument(
+        "-a",
+        "--all-pending",
+        help="Sube todas las facturas pendientes",
+        action="store_true",
+    )
+    p_c_push.add_argument(
+        "-n",
+        "--dry-run",
+        help="Muestra qué se subiría, sin subir nada",
+        action="store_true",
+    )
+    p_c_push.add_argument(
+        "-y", "--yes", help="No pide confirmación", action="store_true"
+    )
+
+    ## LIST ##
 
     p_c_list = subp_c.add_parser(
         "list",
@@ -194,6 +239,11 @@ def cmd_unit(subcmd2: str) -> int:
 
 def cmd_consumption(subcmd2: str, parsed_args: Namespace) -> int:
     match subcmd2:
+        case "push" | "p":
+            return _push_consumptions(
+                parsed_args.unit, parsed_args.dry_run, parsed_args.yes
+            )
+
         case "list" | "l":
             unit: int = parsed_args.unit
             year: int = parsed_args.year
@@ -215,6 +265,85 @@ def cmd_consumption(subcmd2: str, parsed_args: Namespace) -> int:
 
         case _:
             return 1
+
+
+def _ask(question: str) -> bool | None:
+    """Ask a yes/no question. None when there is no way to answer."""
+    try:
+        return Prompt.ask(question, choices=["y", "n"]) == "y"
+    except EOFError:
+        return None
+
+
+def _push_consumptions(unit_arg: int | str | None, dry_run: bool, yes: bool) -> int:
+    """Upload the consumptions of the receipts that are not uploaded yet."""
+    conn = GEConnection()
+
+    with get_db() as db:
+        consumptions = pending_consumptions(check_receipts(conn, db, unit_arg))
+
+    if not consumptions:
+        print("No hay consumos pendientes.")
+        return 0
+
+    for c in consumptions:
+        note = " [yellow](pedirá confirmación)[/]" if is_protected(c) else ""
+        print(
+            f"Unidad {c.unit_id}: {c.initial_read_date:%d-%m-%Y} a "
+            f"{c.final_read_date:%d-%m-%Y}, {c.quantity:n} m3{note}"
+        )
+
+    if dry_run:
+        print(f"{len(consumptions)} consumos se subirían (no se subió nada).")
+        return 0
+
+    # Protected years are asked apart, even with --yes.
+    protected = [c for c in consumptions if is_protected(c)]
+
+    if protected:
+        years = ", ".join(str(y) for y in sorted(PROTECTED_YEARS))
+        answer = _ask(
+            f"Hay {len(protected)} consumos de {years}. ¿Subirlos también?"
+        )
+        if answer is None:
+            eprint("No hay entrada interactiva para confirmar los consumos de "
+                   f"{years}; se omiten.")
+        if not answer:
+            consumptions = [c for c in consumptions if not is_protected(c)]
+            print(f"Se omiten {len(protected)} consumos de {years}.")
+
+    if not consumptions:
+        print("No se ha subido nada.")
+        return 0
+
+    if not yes:
+        answer = _ask(f"¿Subir {len(consumptions)} consumos a {PLATFORM_NAME}?")
+
+        if answer is None:
+            eprint("No hay entrada interactiva para confirmar. Usa --yes (-y).")
+            return 1
+
+        if not answer:
+            print("No se ha subido nada.")
+            return 0
+
+    counts = {"pushed": 0, "skipped": 0, "failed": 0}
+
+    for res in push_all(conn, consumptions):
+        c = res.consumption
+        label = f"Unidad {c.unit_id} ({c.final_read_date:%m-%Y})"
+        counts[res.status] += 1
+
+        if res.status == "pushed":
+            print(f"{label}: [green]subido[/]")
+        else:
+            eprint(f"{label}: {res.message}.")
+
+    print(
+        f"Subidos: {counts['pushed']} · Omitidos: {counts['skipped']} · "
+        f"Fallidos: {counts['failed']}"
+    )
+    return 0 if counts["failed"] == 0 else 1
 
 
 def _check_receipts(unit_arg: int | str | None, only_pending: bool) -> int:

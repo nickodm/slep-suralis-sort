@@ -14,9 +14,13 @@ from suralis_sort.core.db import get_db
 from suralis_sort.core.remote import (
     GEConnection,
     GEConnectionError,
+    PROTECTED_YEARS,
     ReceiptCheck,
     check_receipts,
+    is_protected,
+    pending_consumptions,
     pull_units,
+    push_all,
 )
 from suralis_sort.gui.tabs.base import Tab
 from suralis_sort.gui.widgets import fill, make_tree
@@ -94,6 +98,9 @@ class RemoteTab(Tab):
         rbar = ttk.Frame(rec)
         rbar.pack(fill="x", pady=(0, 6))
         ttk.Button(rbar, text="Verificar", command=self.check).pack(side="left")
+        ttk.Button(rbar, text="Subir pendientes…", command=self.push).pack(
+            side="left", padx=4
+        )
         ttk.Label(rbar, text="Unidad:").pack(side="left", padx=(12, 0))
         self.check_unit = ttk.Combobox(rbar, state="readonly", width=35)
         self.check_unit.pack(side="left", padx=4)
@@ -243,6 +250,68 @@ class RemoteTab(Tab):
         with self._connecting() as conn, get_db() as db:
             self.checks = check_receipts(conn, db, unit_id)
 
+        self._show_checks()
+
+    def push(self) -> None:
+        unit = self.check_unit.get()
+        unit_id = self.units.get(unit)  # None for "Todas"
+        scope = f"la unidad «{unit}»" if unit_id is not None else "todas las unidades"
+
+        with self._connecting() as conn, get_db() as db:
+            self.checks = check_receipts(conn, db, unit_id)
+            consumptions = pending_consumptions(self.checks)
+
+        self._show_checks()
+
+        if not consumptions:
+            messagebox.showinfo("Subir pendientes", "No hay consumos pendientes.")
+            return
+
+        if not messagebox.askyesno(
+            "Subir pendientes",
+            f"Se subirán {len(consumptions)} consumos de {scope} a la plataforma. "
+            "Esto no se puede deshacer desde la app.\n\n¿Continuar?",
+        ):
+            return
+
+        # Protected years are asked apart.
+        protected = [c for c in consumptions if is_protected(c)]
+        if protected:
+            years = ", ".join(str(y) for y in sorted(PROTECTED_YEARS))
+            if not messagebox.askyesno(
+                "Consumos protegidos",
+                f"{len(protected)} de los consumos son de {years}.\n\n"
+                "¿Subirlos también? Si respondes que no, se omiten.",
+                default="no",
+            ):
+                consumptions = [c for c in consumptions if not is_protected(c)]
+                if not consumptions:
+                    return
+
+        counts = {"pushed": 0, "skipped": 0, "failed": 0}
+        problems: list[str] = []
+
+        with self._connecting() as conn:
+            for res in push_all(conn, consumptions):
+                counts[res.status] += 1
+                if res.status != "pushed":
+                    c = res.consumption
+                    problems.append(
+                        f"Unidad {c.unit_id} ({c.final_read_date:%m-%Y}): {res.message}"
+                    )
+
+        summary = (
+            f"Subidos: {counts['pushed']} · Omitidos: {counts['skipped']} · "
+            f"Fallidos: {counts['failed']}"
+        )
+        if problems:
+            messagebox.showwarning("Subir pendientes", summary + "\n\n" + "\n".join(problems))
+        else:
+            messagebox.showinfo("Subir pendientes", summary)
+
+        # Refresh the table with what the platform has now.
+        with self._connecting() as conn, get_db() as db:
+            self.checks = check_receipts(conn, db, unit_id)
         self._show_checks()
 
     def _show_checks(self) -> None:

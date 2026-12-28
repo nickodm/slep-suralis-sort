@@ -4,13 +4,17 @@ import pytest
 import requests
 
 from suralis_sort.core.db import Database
-from suralis_sort.core.models import Unit
+from suralis_sort.core.models import SuralisReceipt, Unit
 from suralis_sort.core.remote import (
     AlreadyUploadedError,
     Consumption,
     GEConnection,
     MissingDatesError,
+    ReceiptCheck,
     Token,
+    is_protected,
+    push_all,
+    pending_consumptions,
     pull_units,
 )
 
@@ -107,3 +111,42 @@ def test_push_duplicate_is_rejected(monkeypatch) -> None:
         GEConnection().push_consumption(
             Consumption(1, datetime(2025, 2, 1), datetime(2025, 3, 28), 10.0)
         )
+
+
+def test_pending_consumptions_sums_period_and_skips_uploaded() -> None:
+    def check(number, client, used, start, uploaded, unit=Unit(1, "A", "x", 1)):
+        r = SuralisReceipt(
+            datetime(2025, 3, 1), datetime(2025, start, 1), used, client, number, "m", 1
+        )
+        return ReceiptCheck(r, unit, uploaded)
+
+    checks = [
+        check("1", "a", 4.0, 2, False),  # same unit and period: summed
+        check("2", "b", 6.0, 2, False),
+        check("3", "a", 9.0, 1, True),  # already uploaded
+        check("4", "a", 1.0, 1, None, unit=None),  # no unit
+    ]
+
+    [c] = pending_consumptions(checks)
+
+    assert (c.unit_id, c.quantity) == (1, 10.0)
+
+
+def test_is_protected_by_year() -> None:
+    assert is_protected(Consumption(1, None, datetime(2025, 5, 1), 1.0))
+    assert not is_protected(Consumption(1, None, datetime(2026, 5, 1), 1.0))
+    assert not is_protected(Consumption(1, None, None, 1.0))
+
+
+def test_push_all_reports_each_outcome(monkeypatch) -> None:
+    def push(self, c):
+        if c.quantity == 1.0:
+            raise AlreadyUploadedError()
+        return c.quantity != 3.0
+
+    monkeypatch.setattr(GEConnection, "push_consumption", push)
+    items = [Consumption(1, None, datetime(2026, 1, 1), q) for q in (1.0, 2.0, 3.0)]
+
+    statuses = [r.status for r in push_all(GEConnection(), items)]
+
+    assert statuses == ["skipped", "pushed", "failed"]
