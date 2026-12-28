@@ -34,7 +34,7 @@ def cmd_add(number: str, unit_arg: int | str) -> int:
         else:
             unit = db.get_unit_by_name(unit_arg)
 
-        db.add_client_number(number, unit.id)
+        db.add_client(number, unit.id)
 
     print(f"Cliente N°{number} asociado a la siguiente unidad:")
     print(unit.as_text())

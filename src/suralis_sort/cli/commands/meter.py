@@ -25,7 +25,7 @@ def _configure_meter(parser: ArgumentParser) -> None:
 
 def cmd_add(number: str, client_number: str) -> int:
     with get_db() as db:
-        db.add_meter_number(number, client_number)
+        db.add_meter(number, client_number)
 
     print(f"Medidor N°{number} asociado al cliente N°{client_number}")
     return 0

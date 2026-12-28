@@ -8,22 +8,12 @@ from typing_extensions import Self
 
 from suralis_sort import data
 from suralis_sort.core.config import get_config
-from suralis_sort.core.errors import (
-    ClientNumberNotFound,
-    MeterNotFoundError,
-    ReceiptOutOfRangeError,
-    RepeatedClientNumberError,
-    RepeatedMeterError,
-    RepeatedReceiptError,
-    SuralisSortError,
-    UnitNotFoundError,
-)
-from suralis_sort.core.models import Commune, Unit
+from suralis_sort.core.db.errors import *
+from suralis_sort.core.errors import SuralisSortError
+from suralis_sort.core.models import Client, Commune, Unit
 from suralis_sort.core.parser import SuralisReceipt
 
-# Client numbers are only unique per company, and we only parse Suralis receipts.
-COMPANY = "SURALIS"
-
+COMPANY_ID = 1
 
 @dataclass
 class SummaryReceiptCountByUnit:
@@ -81,6 +71,10 @@ class Database:
         cursor = self._conn.execute("PRAGMA user_version")
         return cursor.fetchone()[0]
 
+    #############
+    ## RECEIPT ##
+    #############
+
     def add_receipt(self, receipt: SuralisReceipt) -> None:
         """Add a receipt to the database.
 
@@ -93,16 +87,14 @@ class Database:
         if conf.initial_date is not None and receipt.actual_read < conf.initial_date:
             raise ReceiptOutOfRangeError(receipt)
 
-        client = self._find_client(receipt.client_number)
+        client = self.get_client_by_number(receipt.client_number)
 
         if client is None:
             raise UnitNotFoundError(receipt)
 
-        client_id = client[0]
-
         meter = self._conn.execute(
             "SELECT id FROM meter WHERE client_id = ? AND number = ?",
-            (client_id, receipt.meter_number),
+            (client.id, receipt.meter_number),
         ).fetchone()
 
         if meter is None:
@@ -135,56 +127,128 @@ class Database:
             else:
                 raise
 
-    def _find_client(self, client_number: str) -> tuple[int, str] | None:
-        """Return the client's ID and the name of its unit."""
-        cursor = self._conn.execute(
-            """
-            SELECT c.id, u.name
-            FROM client c
-            INNER JOIN company co ON co.id = c.company_id
-            INNER JOIN unit u ON u.id = c.unit_id
-            WHERE co.name = ? AND c.number = ?
-            """,
-            (COMPANY, client_number),
-        )
-        return cursor.fetchone()
+    def get_receipts(
+        self, unit: Unit | int | str | None = None
+    ) -> Generator[SuralisReceipt]:
 
-    def add_client_number(self, client_number: str, unit_id: int) -> None:
-        client = self._find_client(client_number)
+        if isinstance(unit, int):
+            unit = self.get_unit_by_id(unit)
+        elif isinstance(unit, str):
+            unit = self.get_unit_by_name(unit)
 
-        if client:
-            raise RepeatedClientNumberError(client_number, client[1])
+        query = """
+            SELECT
+                r.receipt_number, r.current_read_date, r.previous_read_date,
+                r.used, c.number, m.number, r.total_account
+            FROM receipt r
+            INNER JOIN meter m ON m.id = r.meter_id
+            INNER JOIN client c ON c.id = m.client_id"""
+        params: tuple[int, ...] = ()
 
+        if unit is not None:
+            query += " WHERE c.unit_id = ?"
+            params = (unit.id,)
+
+        cursor = self._conn.execute(query, params)
+
+        while result := cursor.fetchone():
+            yield SuralisReceipt(
+                receipt_number=result[0],
+                actual_read=dt.datetime.fromisoformat(result[1]),
+                previous_read=dt.datetime.fromisoformat(result[2]),
+                used=result[3],
+                client_number=result[4],
+                meter_number=result[5],
+                total_account=result[6],
+            )
+
+    def delete_receipts_all(self) -> int:
+        self._conn.execute("DELETE FROM receipt")
+        cursor = self._conn.execute("SELECT changes()")
+        return int(cursor.fetchone()[0])
+
+    ############
+    ## CLIENT ##
+    ############
+
+    def add_client(self, client: Client) -> None:
         cursor = self._conn.execute(
             """
             INSERT INTO client(number, unit_id, company_id)
-            SELECT ?, ?, id FROM company WHERE name = ?
+            VALUES (?, ?, ?)
+            RETURNING id
             """,
-            (client_number, unit_id, COMPANY),
+            (client.id, client.number, client.unit_id, client.company_id),
         )
 
-        if cursor.rowcount == 0:
-            raise SuralisSortError(f'La empresa "{COMPANY}" no está registrada.')
+        row = cursor.fetchone()
 
-    def add_meter_number(self, meter_number: str, client_number: str) -> None:
-        client = self._find_client(client_number)
+        if not row:
+            cursor = self._conn.execute(
+                """
+                SELECT name FROM unit u
+                INNER JOIN client c ON u.id = c.unit_id
+                INNER JOIN company co ON co.id = c.company_id
+                WHERE co.id = ? AND c.number = ?
+                """,
+                (COMPANY_ID, client.number),
+            )
+
+            unit_name = cursor.fetchone()[0]
+
+            raise RepeatedClientError(client.number, unit_name)
+
+        id = cursor.fetchone()[0]
+
+        client.id = id
+
+    def get_client_by_number(self, number: str) -> Client | None:
+        """Return the client with this number, if registered."""
+        cursor = self._conn.execute(
+            """
+            SELECT
+                c.id, c.number, c.unit_id, c.company_id
+            FROM client c
+            INNER JOIN unit u ON u.id = c.unit_id
+            INNER JOIN company co ON co.id = c.company_id
+            WHERE co.id = ? AND c.number = ?
+            """,
+            (COMPANY_ID, number),
+        )
+
+        row = cursor.fetchone()
+
+        if row is None:
+            return None
+
+        return Client(id=row[0], number=row[1], unit_id=row[2], company_id=row[3])
+
+    ###########
+    ## METER ##
+    ###########
+
+    def add_meter(self, meter_number: str, client_number: str) -> None:
+        client = self.get_client_by_number(client_number)
 
         if client is None:
             raise ClientNumberNotFound(client_number)
 
-        client_id, unit_name = client
-
         try:
             self._conn.execute(
                 "INSERT INTO meter(number, client_id) VALUES (?, ?)",
-                (meter_number, client_id),
+                (meter_number, client.id),
             )
         except sqlite3.IntegrityError as e:
             if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
-                raise RepeatedMeterError(meter_number, client_number, unit_name)
+                unit = self.get_unit_by_id(client.unit_id)
+                raise RepeatedMeterError(meter_number, client_number, unit.name)
             raise
 
-    def get_commune_all(self) -> Generator[Commune]:
+    #############
+    ## COMMUNE ##
+    #############
+
+    def get_communes(self) -> Generator[Commune]:
         """Get all the communes in the database."""
         cursor = self._conn.execute("SELECT id, name FROM commune")
 
@@ -199,6 +263,10 @@ class Database:
 
         id = cursor.fetchone()[0]
         commune.id = id
+
+    ##########
+    ## UNIT ##
+    ##########
 
     def add_unit(self, unit: Unit) -> None:
         """Add a unit to the database. If the unit exists, update it."""
@@ -226,8 +294,8 @@ class Database:
             SELECT u.id, u.name, u.address, u.commune_id FROM unit u
             INNER JOIN client c ON c.unit_id = u.id
             INNER JOIN company co ON co.id = c.company_id
-            WHERE co.name = ? AND c.number = ?""",
-            (COMPANY, receipt.client_number),
+            WHERE co.id = ? AND c.number = ?""",
+            (COMPANY_ID, receipt.client_number),
         )
 
         result: tuple[int, str, str, int] | None = cursor.fetchone()
@@ -270,45 +338,9 @@ class Database:
         )
         return unit
 
-    def get_receipts(
-        self, unit: Unit | int | str | None = None
-    ) -> Generator[SuralisReceipt]:
-
-        if isinstance(unit, int):
-            unit = self.get_unit_by_id(unit)
-        elif isinstance(unit, str):
-            unit = self.get_unit_by_name(unit)
-
-        query = """
-            SELECT
-                r.receipt_number, r.current_read_date, r.previous_read_date,
-                r.used, c.number, m.number, r.total_account
-            FROM receipt r
-            INNER JOIN meter m ON m.id = r.meter_id
-            INNER JOIN client c ON c.id = m.client_id"""
-        params: tuple[int, ...] = ()
-
-        if unit is not None:
-            query += " WHERE c.unit_id = ?"
-            params = (unit.id,)
-
-        cursor = self._conn.execute(query, params)
-
-        while result := cursor.fetchone():
-            yield SuralisReceipt(
-                receipt_number=result[0],
-                actual_read=dt.datetime.fromisoformat(result[1]),
-                previous_read=dt.datetime.fromisoformat(result[2]),
-                used=result[3],
-                client_number=result[4],
-                meter_number=result[5],
-                total_account=result[6],
-            )
-
-    def delete_all_receipts(self) -> int:
-        self._conn.execute("DELETE FROM receipt")
-        cursor = self._conn.execute("SELECT changes()")
-        return int(cursor.fetchone()[0])
+    #############
+    ## SUMMARY ##
+    #############
 
     def get_receipt_count_by_unit(self) -> Generator[SummaryReceiptCountByUnit]:
         cursor = self._conn.execute(
@@ -321,9 +353,9 @@ class Database:
                 COUNT(r.id) AS count,
                 COALESCE(SUM(r.used), 0) AS used,
                 COALESCE(SUM(r.total_account), 0) AS total_account
-            FROM units u
-            LEFT JOIN receipts r ON r.unit_id = u.id
-            GROUP BY u.name
+            FROM unit u
+            LEFT JOIN v_unit_receipts r ON r.unit_id = u.id
+            GROUP BY u.id
             ORDER BY u.id ASC
             """
         )
@@ -362,16 +394,16 @@ class Database:
                 u.name,
                 u.address,
                 u.commune_id,
-                r.previous_read,
-                r.actual_read,
+                r.previous_read_date AS previous_read,
+                r.current_read_date AS actual_read,
                 COUNT(r.id) AS count,
                 COALESCE(SUM(r.used), 0) AS used,
                 COALESCE(SUM(r.total_account), 0) AS total_account
-            FROM receipts r
-            INNER JOIN units u ON r.unit_id = u.id
+            FROM v_unit_receipts r
+            INNER JOIN unit u ON r.unit_id = u.id
             {where}
-            GROUP BY u.id, r.previous_read, r.actual_read
-            ORDER BY u.id ASC, r.previous_read ASC, r.actual_read ASC
+            GROUP BY u.id, r.previous_read_date, r.current_read_date
+            ORDER BY u.id ASC, r.previous_read_date ASC, r.current_read_date ASC
         """
 
         if unit is None:

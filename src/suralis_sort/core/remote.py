@@ -23,6 +23,10 @@ REPORTS = "https://reportes.minenergia.cl/2017"
 ID = "1530"
 
 
+def _http_date(dt: datetime) -> str:
+    return format_datetime(dt.astimezone(UTC), usegmt=True)
+
+
 class GEConnectionError(SuralisSortError): ...
 
 
@@ -46,6 +50,19 @@ class Consumption:
         final_read_date = receipt.actual_read
 
         return cls(0, initial_read_date, final_read_date, quantity)
+
+    def as_data(self) -> dict[str, str]:
+        return {
+            "divisionId": str(self.unit_id),
+            "tipoSumistroId": "1",
+            "compraAgregada": "false",
+            "inicioLectura": _http_date(self.initial_read_date),
+            "finLectura": _http_date(self.final_read_date),
+            "cantidad": str(self.quantity),
+        }
+
+    def as_multipart(self) -> dict[str, tuple[None, str]]:
+        return {name: (None, value) for name, value in self.as_data().items()}
 
 
 @dataclass
@@ -180,6 +197,21 @@ class GEConnection:
             yield Unit(id, name, address, commune_name_id[commune_name])
 
         wb.close()
+
+    def push_consumption(self, consumption: Consumption) -> bool:
+        """Post a consumption to Gestiona Energía."""
+        self.raise_invalid_session()
+
+        headers = {"Authorization": f"Bearer {self.token.key}"}
+        parts = consumption.as_multipart()
+
+        with requests.post(f"{API}/aguas", headers=headers, files=parts) as res:
+            res.raise_for_status()
+
+            if res.status_code == 200 and res.json()["ok"]:
+                return True
+
+        return False
 
     def get_consumptions(self, unit_id: int, year: int) -> Generator[Consumption]:
         """Get unit consumptions from Gestiona Energía, in the given year."""

@@ -11,12 +11,9 @@ from suralis_sort.cli.console import eprint, print
 from suralis_sort.cli.parser import command, int_or_str
 from suralis_sort.core import saves
 from suralis_sort.core.db import get_db
+from suralis_sort.core.db.errors import *
 from suralis_sort.core.errors import (
-    MeterNotFoundError,
-    ReceiptOutOfRangeError,
-    RepeatedReceiptError,
     SuralisSortError,
-    UnitNotFoundError,
 )
 from suralis_sort.core.parser import read_dir_all, read_pdf_all
 
@@ -399,7 +396,7 @@ def cmd_drop() -> int:
         return 0
 
     with get_db() as db:
-        row_count = db.delete_all_receipts()
+        row_count = db.delete_receipts_all()
         file_count = saves.clear()
 
     print(

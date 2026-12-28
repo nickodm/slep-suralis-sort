@@ -68,7 +68,7 @@ class ClientsMetersTab(Tab):
 
         with get_db() as db:
             unit = db.get_unit_by_id(self.units[unit_name])
-            db.add_client_number(number, unit.id)
+            db.add_client(number, unit.id)
 
         self.log.write(f"Cliente N°{number} asociado a la siguiente unidad:", "ok")
         self.log.write(unit.as_text())
@@ -86,7 +86,7 @@ class ClientsMetersTab(Tab):
             return
 
         with get_db() as db:
-            db.add_meter_number(number, client)
+            db.add_meter(number, client)
 
         self.log.write(f"Medidor N°{number} asociado al cliente N°{client}", "ok")
         self.mt_number.delete(0, "end")

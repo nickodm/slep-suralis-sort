@@ -136,7 +136,7 @@ def cmd_unit(subcmd2: str) -> int:
 
             counter = 0
             with get_db() as db:
-                communes = db.get_commune_all()
+                communes = db.get_communes()
                 units = conn.get_units(communes)
 
                 for unit in units:
@@ -151,7 +151,7 @@ def cmd_unit(subcmd2: str) -> int:
             conn = GEConnection()
 
             with get_db() as db:
-                communes = db.get_commune_all()
+                communes = db.get_communes()
 
             count = 0
             for unit in conn.get_units(communes):

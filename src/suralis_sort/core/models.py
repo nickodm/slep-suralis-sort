@@ -7,6 +7,14 @@ import pypdf
 
 
 @dataclass
+class Client:
+    number: str
+    unit_id: int
+    company_id: int
+    id: int | None = None
+
+
+@dataclass
 class Commune:
     id: int
     name: str

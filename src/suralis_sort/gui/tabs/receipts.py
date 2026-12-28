@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 from suralis_sort.core import saves
 from suralis_sort.core.db import get_db
-from suralis_sort.core.errors import (
+from suralis_sort.core.db.errors import (
     MeterNotFoundError,
     ReceiptOutOfRangeError,
     RepeatedReceiptError,
-    SuralisSortError,
     UnitNotFoundError,
 )
+from suralis_sort.core.errors import SuralisSortError
 from suralis_sort.core.parser import read_dir_all, read_pdf_all
 from suralis_sort.gui.tabs.base import Tab
 from suralis_sort.gui.widgets import LogBox, UnitFilter, fill, make_tree
@@ -189,7 +189,7 @@ class ReceiptsTab(Tab):
             return
 
         with get_db() as db:
-            row_count = db.delete_all_receipts()
+            row_count = db.delete_receipts_all()
             file_count = saves.clear()
 
         msg = (
