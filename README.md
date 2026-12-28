@@ -138,6 +138,15 @@ suralis-sort receipt period -u UNIDAD -o periodos.xlsx
 suralis-sort export -o respaldo.zip
 ```
 
+## Desarrollo
+
+Las pruebas usan [pytest](https://docs.pytest.org/), que está en el grupo de
+dependencias `dev` y no se instala junto al programa.
+
+```sh
+uv run pytest
+```
+
 ## Estructura del proyecto
 
 ```
